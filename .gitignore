@@ -1,0 +1,15 @@
+build/
+dist/
+*.o
+*.log
+*.tmp
+*.sav
+*.ppm
+__pycache__/
+.env*
+*.key
+*.pem
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

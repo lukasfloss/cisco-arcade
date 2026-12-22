@@ -1,0 +1,122 @@
+#include "runtime.h"
+#include <assert.h>
+#include <unistd.h>
+
+static void dump(int id){
+    char path[40];
+    snprintf(path,sizeof path,"frame-%d.raw",id);
+    FILE *f=fopen(path,"wb");
+    assert(f && fwrite(canvas,sizeof canvas,1,f)==1 && fclose(f)==0);
+}
+static void launcher(void) {
+    memset(best,0,sizeof best);
+    init_arcade(123);
+    assert(mode==LOBBY && !chosen);
+    update(LEFT,0); assert(chosen==7);
+    update(RIGHT,0); assert(chosen==0);
+    update(DOWN,0); assert(chosen==4);
+    update(UP,0); assert(chosen==0);
+    render();dump(0);
+    update(HASH,0);assert(mode==OPTIONS);
+    update(LEFT,0);assert(volume==1);
+    update(K0,0);assert(show_fps);
+    render(); dump(9);
+    update(ACT,0);assert(mode==LOBBY);
+    update(K0,0);assert(!show_fps);
+    for(int id=0;id<GAMES;id++){
+        assert(chosen==id);
+        assert(strlen(games[id]->name)<=12);
+        for(int i=0;i<3;i++)assert(strlen(games[id]->hints[i])<=13);
+        update(ACT,0);assert(mode==PLAY && !score && !ticks);
+        render();
+        update(HASH,0);assert(mode==PAUSED);
+        int was=ticks;
+        for(int j=0;j<20;j++)update(LEFT,LEFT);
+        assert(ticks==was);
+        update(ACT,0);assert(mode==PLAY);
+        update(id==4?UP:ACT,ACT);
+        for(int i=0;i<44;i++)update(0,id==7?ACT:0);
+        render();
+        for(int j=0;j<240;j++)
+            for(int i=0;i<320;i++)assert((canvas[j][i]>>24)==255);
+        dump(1+id);
+        score=777;
+        finish(1);
+        assert(won && mode==SUMMARY && best[id]==777);
+        update(ACT,0);assert(mode==PLAY && score==0);
+        update(STAR,0);assert(mode==LOBBY);
+        update(RIGHT,0);
+    }
+    update(END,0);assert(leave);
+    puts("PASS 8 games, hints, pause, replay, menu, keypad and alpha");
+}
+static void key_test(void) {
+    Input in={0};
+    unsigned p,h;
+    Key batch[]={{0,0,1,0x206,1},{0,0,1,0x206,0},{0,0,1,0x207,1}};
+    take_input(&in,batch,3,&p,&h);
+    assert(p==ACT && h==ACT);
+    take_input(&in,NULL,0,&p,&h);
+    assert(p==RIGHT && h==RIGHT);
+    Key release[]={{0,0,1,0x207,2},{0,0,1,0x207,0}};
+    take_input(&in,release,2,&p,&h);
+    assert(!p && !h);
+    Key stop[]={{0,0,1,0x206,1},{0,0,1,0x22b,1}};
+    take_input(&in,stop,2,&p,&h);
+    assert(p==END && !h);
+    puts("PASS ordered events and priority hangup");
+}
+static void persistence(void) {
+    char dir[]="test-record-XXXXXX";
+    assert(mkdtemp(dir) && !chdir(dir));
+    load_state();
+    volume=3;show_fps=0;best[0]=29;
+    save_state();assert(!storage_error);
+    best[0]=0;volume=1;show_fps=1;load_state();
+    assert(best[0]==29 && volume==3 && !show_fps && !storage_error);
+    FILE *f=fopen("arcade.sav","wb");assert(f);
+    fputs("bad",f);fclose(f);
+    load_state();assert(storage_error);
+    best[1]=100;save_state();assert(!storage_error);
+    assert(!unlink("arcade.sav"));
+    assert(!chdir("..") && !rmdir(dir));
+    puts("PASS records, settings, truncated record recovery");
+}
+static void audio_test(void){
+    int16_t pcm[160];
+    uint8_t bytes[173];
+    volume=3;mode=PLAY;
+    dual(697,1209,40);
+    synth(pcm,160);
+    assert(!pcm[0] && pcm[45]!=0);
+    packet(bytes+1,pcm,0x7812,160,1);
+    assert(bytes[1]==128 && bytes[2]==0 && bytes[3]==0x78 && bytes[4]==0x12);
+    assert(bytes[8]==160 && bytes[12]==1 && bytes[13]==255);
+    synth(pcm,160);synth(pcm,160);
+    for(int i=0;i<160;i++)assert(!pcm[i]);
+    volume=0;sound(660,500);synth(pcm,160);
+    for(int i=0;i<160;i++)assert(!pcm[i]);
+    puts("PASS 8 kHz, G.711, unaligned packet, volume, silence");
+}
+int main(void){
+    init_arcade(42);
+    assert(keymask(0x201)==K0 && keymask(0x206)==ACT && keymask(0x22b)==END);
+    assert(keymask(0x221)==ACT && keymask(0x20b)==STAR && keymask(0x20c)==HASH);
+    test_grid();test_logic();test_action();
+    puts("PASS game rules");
+    key_test();launcher();persistence();audio_test();
+    for(int g=0;g<GAMES;g++) {
+        init_arcade(300+g); chosen=g; update(ACT,0);
+        unsigned held=0;
+        for(int t=0;t<30000;t++) {
+            if(mode==SUMMARY)update(ACT,0);
+            unsigned p=(t%7==0)?1u<<(1+rnd(9)):0;
+            if(t%7==0)held=p;
+            update(p,held);
+            assert(score>=0 && !leave);
+            if(t%137==0) render();
+        }
+    }
+    puts("PASS 240000 simulated ticks");
+    return 0;
+}
