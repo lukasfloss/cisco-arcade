@@ -3,11 +3,17 @@
 const Game *const games[GAMES] = { &snake,&rally,&blocks,&mines,&merge,&tones,&bricks,&orbit };
 enum Mode mode;
 int chosen, won, leave, fps, show_fps, volume=2, storage_error;
-int score, ticks;
+int score, ticks, fd_audio, has_audio;
+enum FdResult fd_result;
+const char *fd_audio_text(void) {
+    static const char *const names[]={"MUSIK + FX","NUR EFFEKTE","OHNE TON"};
+    return names[fd_sound()];
+}
 uint32_t best[GAMES];
 static int stat_value, clock_ui, record;
 static char stat_name[14];
 static uint32_t seed;
+static unsigned start_key;
 void gallery(unsigned timer);
 
 int rnd(int n) {
@@ -16,7 +22,9 @@ int rnd(int n) {
 }
 void init_arcade(unsigned s) {
     seed=s?s:13;
-    mode=LOBBY; leave=clock_ui=chosen=score=ticks=record=0;
+    mode=LOBBY; chosen=FREEDOOM; leave=clock_ui=score=ticks=record=0;
+    fd_result=FD_DONE;
+    start_key=0;
 }
 void statline(const char *caption,int n) {
     snprintf(stat_name,sizeof stat_name,"%.12s",caption);
@@ -24,34 +32,53 @@ void statline(const char *caption,int n) {
 }
 void finish(int success) {
     won=success; mode=SUMMARY;
-    record=(unsigned)score>best[chosen];
+    record=chosen!=FREEDOOM && (unsigned)score>best[chosen];
     if(record) best[chosen]=score;
     sound(success?990:160,230);
 }
 static void play(void) {
+    silence();
+    if(chosen==FREEDOOM) { mode=LOAD_FD; return; }
     mode=PLAY; ticks=score=record=won=0;
     statline("STUFE",1);
-    silence();
     games[chosen]->start();
 }
 void update(unsigned p,unsigned held) {
     clock_ui=(clock_ui+1)%360000;
+    // Holding the shortcut must not also move a piece in the new game.
+    start_key &= held & ~p;
     if(p&END) { leave=1; return; }
     if(p&K0) show_fps=!show_fps;
     if(mode==LOBBY) {
         if(p&STAR) leave=1;
         else if(p&HASH) mode=OPTIONS;
-        else if(p&ACT) play();
+        else if(p&DIGIT) {
+            for(int i=0;i<TILES;i++) {
+                if(p&(2u<<i)) {
+                    chosen=tile_id(i);
+                    start_key=p&0x3feu;
+                    play();
+                    break;
+                }
+            }
+        } else if(p&ACT) { start_key=ACT; play(); }
         else {
-            int old=chosen;
-            if(p&LEFT) chosen=(chosen+GAMES-1)%GAMES;
-            else if(p&RIGHT) chosen=(chosen+1)%GAMES;
-            else if(p&(UP|DOWN)) chosen^=4;
-            if(old!=chosen) sound(350+chosen*66,50);
+            int pos=slot_of(chosen), col=pos%3, row=pos/3;
+            if(p&LEFT) col=(col+2)%3;
+            else if(p&RIGHT) col=(col+1)%3;
+            else if(p&UP) row=(row+2)%3;
+            else if(p&DOWN) row=(row+1)%3;
+            if(pos!=row*3+col) sound(350+(row*3+col)*66,50);
+            chosen=tile_id(row*3+col);
         }
+    } else if(mode==FD_ERROR || mode==LOAD_FD) {
+        if(p&(STAR|ACT)) mode=LOBBY;
     } else if(mode==OPTIONS) {
         if(p&(STAR|HASH|ACT)) mode=LOBBY;
-        else if(p&(LEFT|RIGHT)){
+        else if((p&(UP|DOWN)) && has_audio && volume) {
+            fd_audio=(fd_audio+(p&DOWN?1:2))%3;
+            sound(560,70);
+        } else if(p&(LEFT|RIGHT)){
             volume=(volume+((p&RIGHT)?1:4))%5;
             sound(660,95);
         }
@@ -63,7 +90,7 @@ void update(unsigned p,unsigned held) {
         mode=mode==PAUSED?PLAY:PAUSED;
     } else if(mode==PLAY) {
         ticks++;
-        games[chosen]->step(p&0x3feu,held&0x3feu);
+        games[chosen]->step(p&0x3feu,held&0x3feu&~start_key);
     }
 }
 
@@ -128,19 +155,38 @@ static void options(void) {
     label(36,74,"4  6   LAUTSTAERKE",1,CYAN);
     for(int j=0;j<4;j++) rect(160+j*29,70,25,14,j<volume?MINT:GRID);
     if(!volume) label(268,74,"AUS",1,WHITE);
-    label(36,101,"0      FPS ANZEIGE",1,CYAN);
-    label(160,101,show_fps?"EIN":"AUS",1,WHITE);
-    rect(36,125,244,1,GRID);
-    label(36,137,"2 4 6 8   STEUERKREUZ",1,WHITE);
-    label(36,151,"5 ODER OK SPIEL STARTEN",1,WHITE);
-    label(36,165,"ROTER HOERER BEENDET ARCADE",1,DIM);
+    label(36,96,"2  8   FREEDOOM",1,CYAN);
+    label(160,96,fd_audio_text(),1,has_audio && volume ? WHITE : DIM);
+    label(36,117,"0      FPS ANZEIGE",1,CYAN);
+    label(160,117,show_fps?"EIN":"AUS",1,WHITE);
+    rect(36,137,244,1,GRID);
+    label(36,148,"1-9 DIREKTSTART / PFEILE + OK",1,WHITE);
+    label(36,164,has_audio?"ROTER HOERER BEENDET ARCADE":"START OHNE TON / AUDIO INAKTIV",1,DIM);
     center(160,194,storage_error?"SPEICHERFEHLER":"5   ZURUECK",1,storage_error?RED:GOLD);
+}
+static void external(void) {
+    rect(0,0,320,240,NIGHT);
+    rect(31,40,258,160,INK);
+    frame(31,40,258,160,mode==LOAD_FD?ORANGE:RED);
+    skyline(113,54,clock_ui);
+    center(160,101,"FREEDOOM",2,WHITE);
+    if(mode==LOAD_FD) {
+        center(160,133,fd_audio_text(),1,GOLD);
+        center(160,152,"WIRD GELADEN / CA. 25 SEK.",1,WHITE);
+        center(160,178,"ROTER HOERER ZUR SPIELEAUSWAHL",1,DIM);
+    } else {
+        const char *why=fd_result==FD_MISSING?"STARTER NICHT VERFUEGBAR":
+                        fd_result==FD_BUSY?"SPIEL LAEUFT BEREITS":"START FEHLGESCHLAGEN";
+        center(160,133,why,1,ORANGE);
+        center(160,169,"OK  ZUR SPIELEAUSWAHL",1,WHITE);
+    }
 }
 void render(void) {
     if(mode==LOBBY) gallery(clock_ui);
     else if(mode==OPTIONS) options();
+    else if(mode==LOAD_FD || mode==FD_ERROR) external();
     else in_game();
-    if(show_fps) {
+    if(show_fps && mode!=LOAD_FD) {
         char buf[20];
         if(fps>0) snprintf(buf,sizeof buf,"%d FPS",fps);
         else snprintf(buf,sizeof buf,"-- FPS");

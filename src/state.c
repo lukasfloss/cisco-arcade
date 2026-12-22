@@ -15,7 +15,10 @@ static uint32_t checksum(const State *s){
     return h;
 }
 static State snapshot(void) {
-    State r={.version=0x43413031,.level=volume,.show=show_fps};
+    // CA01 records use only bit 0 of show. CA02 keeps the original eight
+    // scores at the same offsets and uses bits 1..2 for Freedoom audio.
+    State r={.version=fd_audio?0x43413032:0x43413031,.level=volume,
+             .show=show_fps|(fd_audio<<1)};
     memcpy(r.high,best,sizeof best);
     r.check=checksum(&r);
     return r;
@@ -28,9 +31,10 @@ void load_state(void){
         char extra;
         int ok=read(fd,&s,sizeof s)==sizeof s && read(fd,&extra,1)==0;
         close(fd);
-        if(ok && s.version==0x43413031 && s.check==checksum(&s) &&
-           s.level<=4 && s.show<=1) {
-            volume=s.level; show_fps=s.show; memcpy(best,s.high,sizeof best);
+        if(ok && s.check==checksum(&s) && s.level<=4 &&
+           ((s.version==0x43413031 && s.show<=1) || (s.version==0x43413032 && s.show<=5))) {
+            volume=s.level; show_fps=s.show&1; fd_audio=s.show>>1;
+            memcpy(best,s.high,sizeof best);
         } else storage_error=1;
     } else if(errno!=ENOENT) storage_error=1;
     last=snapshot();

@@ -29,7 +29,9 @@ void take_input(Input *in,const Key *keys,int count,unsigned *pressed,unsigned *
         if(bit==END){*pressed=END;*held=0;return;}
         if(in->write-in->read<32){
             unsigned slot=in->write++%32;
-            in->queue[slot]=bit;
+            // Only physical digit keys perform quick launch. The D-pad and OK
+            // remain available for moving the focus and confirming a tile.
+            in->queue[slot]=bit | (e.code>=0x202 && e.code<=0x20a ? DIGIT : 0);
             // Do not combine a press with later events in the same read.
             in->held[slot]=active(in);
         }

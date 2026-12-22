@@ -88,39 +88,63 @@ static void art(int id,int x,int y,int c,unsigned tick) {
     }
 }
 
+// Numbering and focus follow the physical 3 x 3 keypad.
+static void tile(int slot,unsigned timer) {
+    int id=tile_id(slot), selected=chosen==id;
+    int x=9+slot%3*103, y=30+slot/3*60;
+    const Game *g=id==FREEDOOM?NULL:games[id];
+    int accent=g?g->color:ORANGE;
+    const char *name=g?g->name:"FREEDOOM";
+    unsigned t=selected?timer:0;
+    int edge=selected?accent:0x344961;
+    rect(x,y+3,96,53,0x040a18);
+    rect(x,y,96,53,INK);
+    if(selected){
+        frame(x-2,y-2,100,57,accent);
+        frame(x-1,y-1,98,55,accent);
+    }
+    if(!g)skyline(x+1,y+1,t);
+    else {
+        static const int tones[GAMES]={0x0d3535,0x102e4c,0x382048,0x35263c,
+                                       0x363049,0x22245a,0x312138,0x211c49};
+        int bg=tones[id];
+        rect(x+1,y+1,94,37,bg);
+        for(int i=1;i<94;i+=5)
+            for(int j=2;j<37;j+=5)pixel(x+i,y+j,0x334261);
+        art(id,x+49,y+19,accent,t);
+    }
+    rect(x+1,y+38,94,14,selected?accent:INK);
+    frame(x,y,96,53,edge);
+    rect(x+3,y+3,13,13,NIGHT);
+    char digit[2]={(char)('1'+slot),0};
+    label(x+7,y+6,digit,1,selected?WHITE:accent);
+    center(x+48,y+42,name,1,selected?NIGHT:WHITE);
+    if(selected){
+        int left=x+6+(int)(timer/18%2);
+        for(int i=0;i<4;i++)rect(left+i,y+42+i,1,7-2*i,NIGHT);
+    }
+}
 void gallery(unsigned timer) {
     rect(0,0,320,240,NIGHT);
-    for(int i=0;i<60;i++) pixel((i*71)%320,(i*19+timer/7)%240,GRID);
     // Handheld emblem
-    rect(9,12,30,13,CYAN); rect(13,9,22,19,CYAN);
-    rect(11,14,26,9,NIGHT); rect(15,11,18,14,NIGHT);
-    rect(14,17,7,2,WHITE); rect(16,15,2,6,WHITE);
-    disk(28,19,2,PINK); disk(33,16,2,GOLD);
-    label(47,12,"CISCO",2,WHITE); label(115,12,"ARCADE",2,CYAN);
-    for(int i=0;i<4;i++) rect(193+i*4,22-i*3,3,4+i*3,volume>i?MINT:GRID);
-    for(int i=0;i<GAMES;i++) {
-        const Game *g=games[i];
-        int x=9+i%4*77, y=40+i/4*73;
-        int select=chosen==i;
-        int color=select?g->color:GRID;
-        rect(x,y,71,66,INK);
-        frame(x,y,71,66,color);
-        if(select) {
-            frame(x-2,y-2,75,70,color);
-            rect(x+1,y+1,69,46,PANEL);
-            rect(x,y+47,71,19,color);
-        } else rect(x+1,y+47,69,18,PANEL);
-        art(i,x+35,y+24,g->color,select?timer:0);
-        center(x+35,y+53,g->name,1,select?NIGHT:WHITE);
-    }
+    rect(9,8,30,13,CYAN); rect(13,5,22,19,CYAN);
+    rect(11,10,26,9,NIGHT); rect(15,7,18,14,NIGHT);
+    rect(14,13,7,2,WHITE); rect(16,11,2,6,WHITE);
+    disk(28,15,2,PINK); disk(33,12,2,GOLD);
+    label(47,8,"CISCO",2,WHITE); label(115,8,"ARCADE",2,CYAN);
+    for(int i=0;i<4;i++) rect(193+i*4,18-i*3,3,4+i*3,has_audio && volume>i?MINT:GRID);
+    for(int i=0;i<TILES;i++)tile(i,timer);
     char buf[32];
-    snprintf(buf,sizeof buf,"REKORD  %u",best[chosen]);
-    label(10,194,storage_error?"SPEICHERFEHLER":buf,1,storage_error?RED:GOLD);
-    rect(213,187,97,20,games[chosen]->color);
-    center(262,194,"5  STARTEN",1,NIGHT);
-    rect(9,214,301,1,GRID);
-    label(10,223,"2468 AUSWAHL",1,WHITE);
-    label(105,223,"# OPTIONEN",1,DIM);
-    label(185,223,"0 FPS",1,DIM);
-    label(242,223,"* BEENDEN",1,DIM);
+    int c=chosen==FREEDOOM?ORANGE:games[chosen]->color;
+    if(chosen==FREEDOOM)snprintf(buf,sizeof buf,"%s",fd_audio_text());
+    else snprintf(buf,sizeof buf,"REKORD  %u",best[chosen]);
+    label(9,212,storage_error?"SPEICHERFEHLER":buf,1,storage_error?RED:c);
+    label(167,212,"PFEILE + OK",1,DIM);
+    rect(245,209,66,13,c);
+    center(278,212,"STARTEN",1,NIGHT);
+    rect(9,224,302,1,GRID);
+    label(9,229,"1-9 DIREKT",1,WHITE);
+    label(98,229,"# OPTIONEN",1,DIM);
+    label(188,229,"0 FPS",1,DIM);
+    label(276,229,"* ENDE",1,DIM);
 }

@@ -10,13 +10,13 @@
     "<MenuItem><Name>Ohne Ton</Name><URL>" BASE "silent</URL></MenuItem>" \
     "<MenuItem><Name>Ton stoppen</Name><URL>" BASE "stop</URL></MenuItem>" \
     "</CiscoIPPhoneMenu>"
-#define PLAY "<CiscoIPPhoneText><Title>Cisco Arcade</Title><Text>Arcade startet</Text>" \
+#define PLAY "<CiscoIPPhoneText appId=\"CiscoArcade\" onAppClosed=\"RTPRx:Stop\"><Title>Cisco Arcade</Title><Text>Arcade startet</Text>" \
     "<Prompt>Roter Hoerer zum Beenden</Prompt></CiscoIPPhoneText>"
 #define EXEC(x) "<CiscoIPPhoneExecute><ExecuteItem URL=\"" x "\"/></CiscoIPPhoneExecute>"
 static const char xml[]="<?xml version=\"1.0\" encoding=\"UTF-8\"?>";
 static const char sound_xml[]="<CiscoIPPhoneExecute>"
-    "<ExecuteItem URL=\"RTPRx:127.0.0.1:20480:35\"/>"
-    "<ExecuteItem URL=\"" BASE "play\"/></CiscoIPPhoneExecute>";
+    "<ExecuteItem Priority=\"0\" URL=\"RTPRx:127.0.0.1:20480:35:0\"/>"
+    "<ExecuteItem Priority=\"0\" URL=\"" BASE "play\"/></CiscoIPPhoneExecute>";
 
 // Optional inetd-style entry point. Never bind a port or accept a remote client.
 int phone_request(void) {
@@ -36,7 +36,9 @@ int phone_request(void) {
     if(sscanf(req,"GET /%31s",path)!=1)return -1;
     const char *body=MENU;
     int launch=0;
-    if(!strcmp(path,"sound"))body=sound_xml;
+    // /hub jumps directly into the full-screen picker. Keep /launch as the
+    // existing alternative that first asks for sound or silent playback.
+    if(!strcmp(path,"sound") || !strcmp(path,"hub"))body=sound_xml;
     else if(!strcmp(path,"stop"))body=EXEC("RTPRx:Stop");
     else if(!strcmp(path,"play") || !strcmp(path,"silent")){
         body=PLAY; launch=!strcmp(path,"play")?2:1;

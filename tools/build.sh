@@ -19,8 +19,8 @@ flags=("-specs=$work/musl.specs" -std=c11 -D_GNU_SOURCE -mcpu=arm1136j-s -marm
        -mfloat-abi=soft -mno-unaligned-access -Os -Wall -Wextra -Werror
        -ffunction-sections -fdata-sections -fno-common -I"$root/src"
        -static -no-pie -Wl,--gc-sections,--build-id=none -s)
-core=("$root"/src/{action,audio,draw,gallery,grid,keys,logic,shell,sound,state}.c)
-full=("${core[@]}" "$root/src/phone.c" "$root/src/runtime.c")
+core=("$root"/src/{action,audio,draw,gallery,grid,keys,logic,shell,skyline,sound,state}.c)
+full=("${core[@]}" "$root/src/phone.c" "$root/src/runtime.c" "$root/src/freedoom.c")
 for name in arcade repeat; do
     "$cc" "${flags[@]}" "${full[@]}" -o "$name"
 done
@@ -37,6 +37,7 @@ timeout 45 "$QEMU" -cpu arm1136 ./tests
 node "$root/tools/frames.js"
 "$cc" "${flags[@]}" -DLAB "${full[@]}" -o lab
 python3 -IB "$root/tests/phone.py" ./lab
+python3 -IB "$root/tests/handoff.py" ./lab
 mkdir cisco-arcade
 install -m 755 arcade cisco-arcade/arcade
 install -m 644 "$sysroot/usr/share/doc/musl-dev/copyright" cisco-arcade/MUSL.txt
@@ -47,6 +48,6 @@ chmod 644 cisco-arcade/SHA256SUMS
 tar --format=ustar --sort=name --mtime="@$SOURCE_DATE_EPOCH" --owner=0 --group=0 --numeric-owner \
     -cf - cisco-arcade | gzip -n -9 > cisco-arcade-armv6.tar.gz
 sha256sum cisco-arcade-armv6.tar.gz arcade > SHA256SUMS
-install -m 644 menue.png spiele.png optionen.png SHA256SUMS cisco-arcade-armv6.tar.gz "$out"
+install -m 644 menue.png spiele.png optionen.png freedoom.png SHA256SUMS cisco-arcade-armv6.tar.gz "$out"
 install -m 755 arcade "$out/arcade"
 cat SHA256SUMS

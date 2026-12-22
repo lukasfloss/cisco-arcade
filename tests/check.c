@@ -11,20 +11,35 @@ static void dump(int id){
 static void launcher(void) {
     memset(best,0,sizeof best);
     init_arcade(123);
-    assert(mode==LOBBY && !chosen);
-    update(LEFT,0); assert(chosen==7);
-    update(RIGHT,0); assert(chosen==0);
-    update(DOWN,0); assert(chosen==4);
-    update(UP,0); assert(chosen==0);
+    assert(mode==LOBBY && chosen==FREEDOOM);
+    assert(fd_sound()==FD_SILENT);
+    has_audio=1;
+    update(LEFT,0); assert(chosen==1);
+    update(RIGHT,0); assert(chosen==FREEDOOM);
+    update(DOWN,0); assert(chosen==2);
+    update(UP,0); assert(chosen==FREEDOOM);
+    update(UP,0); assert(chosen==5);
+    update(DOWN,0); assert(chosen==FREEDOOM);
     render();dump(0);
+    update(ACT,0);assert(mode==LOAD_FD && fd_sound()==FD_MUSIC);
+    render();dump(10);
+    mode=FD_ERROR; render();
+    update(ACT,0);assert(mode==LOBBY);
     update(HASH,0);assert(mode==OPTIONS);
+    update(DOWN,0);assert(fd_sound()==FD_EFFECTS);
+    update(UP,0);assert(fd_sound()==FD_MUSIC);
     update(LEFT,0);assert(volume==1);
+    update(LEFT,0);assert(!volume && fd_sound()==FD_SILENT);
+    update(DOWN,0);assert(fd_audio==FD_MUSIC);
+    update(RIGHT,0);assert(volume==1 && fd_sound()==FD_MUSIC);
     update(K0,0);assert(show_fps);
     render(); dump(9);
     update(ACT,0);assert(mode==LOBBY);
     update(K0,0);assert(!show_fps);
     for(int id=0;id<GAMES;id++){
-        assert(chosen==id);
+        update(DIGIT | (4u<<id),0);
+        assert(chosen==id && mode==PLAY);
+        update(STAR,0);
         assert(strlen(games[id]->name)<=12);
         for(int i=0;i<3;i++)assert(strlen(games[id]->hints[i])<=13);
         update(ACT,0);assert(mode==PLAY && !score && !ticks);
@@ -45,19 +60,36 @@ static void launcher(void) {
         assert(won && mode==SUMMARY && best[id]==777);
         update(ACT,0);assert(mode==PLAY && score==0);
         update(STAR,0);assert(mode==LOBBY);
-        update(RIGHT,0);
     }
     update(END,0);assert(leave);
     puts("PASS 8 games, hints, pause, replay, menu, keypad and alpha");
+}
+static void shortcut_test(void) {
+    // Tile 4 is also the move-left key in Farbfunk.
+    static uint32_t reference[240][320];
+    for(int hold=0;hold<2;hold++){
+        init_arcade(465);
+        update(DIGIT|LEFT,LEFT);
+        assert(chosen==2 && mode==PLAY);
+        for(int i=0;i<15;i++) update(0,hold?LEFT:0);
+        render();
+        if(!hold) memcpy(reference,canvas,sizeof canvas);
+        else assert(!memcmp(reference,canvas,sizeof canvas));
+    }
+    update(0,0);
+    update(DIGIT|LEFT,LEFT);
+    render();
+    assert(memcmp(reference,canvas,sizeof canvas));
+    puts("PASS held shortcut suppressed until released");
 }
 static void key_test(void) {
     Input in={0};
     unsigned p,h;
     Key batch[]={{0,0,1,0x206,1},{0,0,1,0x206,0},{0,0,1,0x207,1}};
     take_input(&in,batch,3,&p,&h);
-    assert(p==ACT && h==ACT);
+    assert(p==(DIGIT|ACT) && h==ACT);
     take_input(&in,NULL,0,&p,&h);
-    assert(p==RIGHT && h==RIGHT);
+    assert(p==(DIGIT|RIGHT) && h==RIGHT);
     Key release[]={{0,0,1,0x207,2},{0,0,1,0x207,0}};
     take_input(&in,release,2,&p,&h);
     assert(!p && !h);
@@ -74,6 +106,9 @@ static void persistence(void) {
     save_state();assert(!storage_error);
     best[0]=0;volume=1;show_fps=1;load_state();
     assert(best[0]==29 && volume==3 && !show_fps && !storage_error);
+    fd_audio=FD_EFFECTS;save_state();
+    fd_audio=FD_MUSIC;load_state();
+    assert(fd_audio==FD_EFFECTS && best[0]==29 && !storage_error);
     FILE *f=fopen("arcade.sav","wb");assert(f);
     fputs("bad",f);fclose(f);
     load_state();assert(storage_error);
@@ -104,7 +139,7 @@ int main(void){
     assert(keymask(0x221)==ACT && keymask(0x20b)==STAR && keymask(0x20c)==HASH);
     test_grid();test_logic();test_action();
     puts("PASS game rules");
-    key_test();launcher();persistence();audio_test();
+    key_test();launcher();shortcut_test();persistence();audio_test();
     for(int g=0;g<GAMES;g++) {
         init_arcade(300+g); chosen=g; update(ACT,0);
         unsigned held=0;

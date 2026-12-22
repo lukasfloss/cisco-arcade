@@ -19,4 +19,5 @@ function exportfb(from,count,cols,scale,name) {
 }
 exportfb(0,1,1,2,"menue");
 exportfb(1,8,2,2,"spiele");
-exportfb(9,1,1,1,"optionen");
+exportfb(9,1,1,2,"optionen");
+exportfb(10,1,1,2,"freedoom");

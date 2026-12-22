@@ -68,7 +68,7 @@ def session_check():
         assert struct.unpack_from("<III", data) == (0x43413031, 1, 1)
         headers = set()
         for i in range(8):
-            press(0x206)
+            press(0x203+i)
             time.sleep(.16)
             assert app.poll() is None
             # Exclude FPS, timing and animated background.
@@ -77,7 +77,6 @@ def session_check():
             time.sleep(.05)
             press(0x20c)
             press(0x20b)
-            press(0x224)
             time.sleep(.12)
         assert len(headers) == 8
         press(0x22b)
@@ -103,6 +102,7 @@ def xml_check():
         listener.bind(("127.0.0.1",0))
         listener.listen()
         for path,tag in (("launch","CiscoIPPhoneMenu"),("sound","CiscoIPPhoneExecute"),
+                         ("hub","CiscoIPPhoneExecute"),
                          ("stop","CiscoIPPhoneExecute"), ("silent","CiscoIPPhoneText"),
                          ("play","CiscoIPPhoneText")):
             with socket.create_connection(listener.getsockname(), timeout=4) as client:
@@ -116,8 +116,9 @@ def xml_check():
                     assert xml.tag == tag
                     if path == "launch":
                         assert [i.text for i in xml.findall("MenuItem/Name")] == ["Mit Ton","Ohne Ton","Ton stoppen"]
-                    if path == "sound":
-                        assert xml.find("ExecuteItem").get("URL") == "RTPRx:127.0.0.1:20480:35"
+                    if path in ("sound","hub"):
+                        assert [i.get("URL") for i in xml.findall("ExecuteItem")] == [
+                            "RTPRx:127.0.0.1:20480:35:0", "http://127.0.0.1:8096/play"]
                     if path in ("play","silent"):
                         wait_for(lambda: not grab_free() and fb.read_bytes()!=baseline)
                         press(0x224)
@@ -136,7 +137,7 @@ def xml_check():
                                 raise AssertionError("Unexpected packet in silent mode")
                         press(0x22b)
                     assert app.wait(4)==0 and grab_free() and fb.read_bytes()==baseline
-    print("PASS five local XML requests and both launch modes")
+    print("PASS six local XML requests and both launch modes")
 
 
 with tempfile.TemporaryDirectory() as d:

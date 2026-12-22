@@ -57,12 +57,19 @@ static int input(int fd,Input *in,unsigned *pressed,unsigned *held) {
     take_input(in,keys,n>0?(int)(n/sizeof(Key)):0,pressed,held);
     return 0;
 }
-static int run(uint32_t *target,int keys,int audio) {
+static int grab(int fd,int on);
+static int open_keys(void) {
+    int fd=open(KEYS,O_RDONLY|O_NONBLOCK);
+    if(fd>=0 && grab(fd,1)<0){ close(fd); return -1; }
+    return fd;
+}
+static int run(uint32_t *target,int keys,int audio,int guard) {
     Input in={0};
     uint32_t next=millis(),sample=next;
     unsigned count=0,tick=0;
     init_arcade(next^(uint32_t)time(NULL));
     load_state();
+    has_audio=audio;
     if(audio)speaker_start();
     int rc=0;
     while(!stopped && !leave){
@@ -79,6 +86,26 @@ static int run(uint32_t *target,int keys,int audio) {
         if(input(keys,&in,&p,&h)<0){rc=6;break;}
         enum Mode before=mode;
         update(p,h);
+        if(mode==LOAD_FD) {
+            save_state();
+            render();
+            present(target,1);
+            speaker_close();
+            grab(keys,0);
+            close(keys);
+            fd_result=launch_freedoom(guard,fd_sound());
+            if(stopped)break;
+            keys=open_keys();
+            if(keys<0){rc=4;break;}
+            // Fresh input descriptor and empty queue: don't replay the key
+            // that ended Freedoom. Discard elapsed game time and cached rows.
+            in=(Input){0};
+            mode=fd_result==FD_DONE ? LOBBY : FD_ERROR;
+            fps=count=tick=0;
+            next=sample=millis();
+            if(audio)speaker_start();
+            continue;
+        }
         if(mode!=before && (mode==SUMMARY || mode==LOBBY))save_state();
         speaker_tick();
         if(!(tick%2) || before!=mode || p) {
@@ -132,12 +159,19 @@ int main(int argc,char **argv){
     uint32_t *target=mmap(NULL,sizeof original,PROT_READ|PROT_WRITE,MAP_SHARED,fd,0);
     close(fd);
     if(target==MAP_FAILED)return 3;
-    int keys=open(KEYS,O_RDONLY|O_NONBLOCK);
-    if(keys<0 || grab(keys,1)<0)return 4;
+    // The keypad alone cannot prevent a second Arcade during the handoff.
+    int instance=open("/proc/self/exe",O_RDONLY);
+    if(instance>=0 && flock(instance,LOCK_EX|LOCK_NB) && errno==EWOULDBLOCK)return 4;
+    int guard=reserve_freedoom();
+    if(guard==FREEDOOM_BUSY)return 4;
+    int keys=open_keys();
+    if(keys<0)return 4;
     // A small parent guards the display even if a game crashes.
     memcpy(original,target,sizeof original);
     pid_t pid=fork();
-    if(pid==0)_exit(run(target,keys,audio));
+    if(pid==0)_exit(run(target,keys,audio,guard));
+    // The child must be able to release the last open keypad handle.
+    close(keys);
     int status=0,rc=5;
     if(pid>0) {
         child=pid;
@@ -149,9 +183,16 @@ int main(int argc,char **argv){
         }
     }
     child=0;
+    // The parent's descriptor shares the child's lock. If the child died
+    // during the handoff, let the game finish before restoring the phone UI.
+    if(guard>=0){
+        int rc_lock;
+        do rc_lock=flock(guard,LOCK_SH); while(rc_lock && errno==EINTR);
+        if(rc_lock)return 5;
+    }
     memcpy(target,original,sizeof original);
+    if(guard>=0)close(guard);
     munmap(target,sizeof original);
-    grab(keys,0);
-    close(keys);
+    if(instance>=0)close(instance);
     return rc;
 }
