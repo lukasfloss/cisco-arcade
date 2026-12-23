@@ -33,4 +33,12 @@ void speaker_start(void);
 void speaker_tick(void);
 void speaker_close(void);
 void packet(unsigned char *out,const int16_t *pcm,uint16_t seq,uint32_t stamp,uint32_t source);
+// Hardware gimmicks (LEDs, hookswitch boss-key, sysinfo)
+enum { HW_EVT_NONE=0, HW_EVT_WIN=1, HW_EVT_LOSE=2, HW_EVT_RECORD=3 };
+void hw_init(void);
+void hw_close(void);
+void hw_led_mute(int muted);
+void hw_led_event(int kind);
+int hw_hook_poll(void); // +1 off-hook (picked up), -1 on-hook (hung up), 0 unchanged
+void hw_sysinfo_refresh(void);
 #endif

@@ -211,7 +211,7 @@ static void rally_draw(void) {
 }
 
 const Game rally = {"PULS DUELL",CYAN,{"2 8 BEWEGEN","5 AUFSCHLAG","GOLD TURBO"},
-                   rally_start,rally_step,rally_draw};
+                   rally_start,rally_step,rally_draw,NULL};
 
 // PRISMA. Jewel facets hold either a wide bat or a one-use floor.
 enum { STONES = 40, BAT = H-16, FLOOR_Y = H-7 };
@@ -409,7 +409,7 @@ static void bricks_draw(void) {
 }
 
 const Game bricks = {"PRISMA",ORANGE,{"4 6 BEWEGEN","5 START","BONUS FANGEN"},
-                    bricks_start,bricks_step,bricks_draw};
+                    bricks_start,bricks_step,bricks_draw,NULL};
 
 // NOVA WACHE. Six drifting squadrons, a rechargeable nova clears enemy fire.
 enum { DRONES = 15, SHOTS = 24 };
@@ -573,7 +573,7 @@ static void orbit_draw(void) {
 }
 
 const Game orbit = {"NOVA WACHE",LILAC,{"2 4 6 8 FLUG","5 FEUER","7 NOVA"},
-                   orbit_start,orbit_step,orbit_draw};
+                   orbit_start,orbit_step,orbit_draw,NULL};
 
 #ifdef TEST
 #include <assert.h>

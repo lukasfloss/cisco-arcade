@@ -1,7 +1,7 @@
 #ifndef SHELL_H
 #define SHELL_H
 #include "arcade.h"
-enum Mode { LOBBY, PLAY, PAUSED, SUMMARY, OPTIONS, LOAD_FD, FD_ERROR, LOAD_GBC, GBC_ERROR };
+enum Mode { LOBBY, PLAY, PAUSED, SUMMARY, OPTIONS, SYSINFO, LOAD_FD, FD_ERROR, LOAD_GBC, GBC_ERROR };
 // Native IDs (including the high score slots) stay stable. Freedoom occupies
 // slot 0 and GBC ROMs occupy the trailing slots; neither indexes games[] or best[].
 enum { GBC_COUNT=5, FREEDOOM=GAMES, GBC_FIRST=GAMES+1, TILES=GAMES+1+GBC_COUNT,
@@ -17,6 +17,8 @@ extern const GbcTitle gbc_titles[GBC_COUNT];
 enum FdAudio { FD_MUSIC, FD_EFFECTS, FD_SILENT };
 enum FdResult { FD_DONE, FD_MISSING, FD_BUSY, FD_FAILED };
 extern int fd_audio, has_audio, volume, gbc_result;
+extern int doom_map, doom_skill, mine_flag_mode, hook_paused;
+extern uint32_t sys_flash_kb, sys_ram_kb, sys_uptime_s;
 extern enum FdResult fd_result;
 static inline int is_gbc(int id){ return id>=GBC_FIRST && id<GBC_FIRST+GBC_COUNT; }
 static inline int tile_id(int slot){

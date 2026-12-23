@@ -171,7 +171,7 @@ static void pm_draw(void) {
         pixel(gx - 2, gy - 2, WHITE); pixel(gx + 2, gy - 2, WHITE);
     }
 }
-const Game pacman = { "MAMPFER", GOLD, { "2/4/6/8 LAUF", "O = POWER", "3 LEVEL" }, pm_start, pm_tick, pm_draw };
+const Game pacman = { "MAMPFER", GOLD, { "2/4/6/8 LAUF", "O = POWER", "3 LEVEL" }, pm_start, pm_tick, pm_draw, NULL };
 
 // ============================================================================
 // 2. FLUSS-SPRINT (Frogger-Stil)
@@ -283,7 +283,7 @@ static void fr_draw(void) {
     pixel(fx - 2, fy - 2, NIGHT); pixel(fx + 2, fy - 2, NIGHT);
     for (int i = 0; i < fr_lives; i++) disk(X + 8 + i * 10, oy + rh * 11 + 8, 3, MINT);
 }
-const Game frogger = { "FLUSS SPRINT", LIME, { "2/4/6/8 HUEPF", "AUF STAEMMEN", "5 ZIELE OBEN" }, fr_start, fr_tick, fr_draw };
+const Game frogger = { "FLUSS SPRINT", LIME, { "2/4/6/8 HUEPF", "AUF STAEMMEN", "5 ZIELE OBEN" }, fr_start, fr_tick, fr_draw, NULL };
 
 // ============================================================================
 // 3. LAGERMEISTER (Sokoban, 12 Level + Undo)
@@ -405,7 +405,7 @@ static void sk_draw(void) {
     disk(cx, cy, 6, CYAN);
     pixel(cx - 2, cy - 2, NIGHT); pixel(cx + 2, cy - 2, NIGHT);
 }
-const Game sokoban = { "LAGERMEISTER", ORANGE, { "2/4/6/8 KISTE", "7 UNDO  9 NEU", "12 LEVEL" }, sk_start, sk_tick, sk_draw };
+const Game sokoban = { "LAGERMEISTER", ORANGE, { "2/4/6/8 KISTE", "7 UNDO  9 NEU", "12 LEVEL" }, sk_start, sk_tick, sk_draw, NULL };
 
 // ============================================================================
 // 4. TURBO-SPUR (OutRun-Style Retro-Racer)
@@ -517,7 +517,7 @@ static void rc_draw(void) {
         rect(px + 6, py + 9, 5, 3, GOLD);
     }
 }
-const Game racer = { "TURBO SPUR", RED, { "4/6 LENKEN", "5 NITRO BOOST", "3000M ZIEL" }, rc_start, rc_tick, rc_draw };
+const Game racer = { "TURBO SPUR", RED, { "4/6 LENKEN", "5 NITRO BOOST", "3000M ZIEL" }, rc_start, rc_tick, rc_draw, NULL };
 
 // ============================================================================
 // 5. RAUMFELS (Asteroids-Stil)
@@ -667,7 +667,7 @@ static void as_draw(void) {
     }
     for (int i = 0; i < as_lives; i++) disk(X + 8 + i * 9, Y + 8, 2, CYAN);
 }
-const Game asteroids = { "RAUMFELS", CYAN, { "4/6 DREH 2 GO", "5 FEUER 7 JMP", "4 WELLEN" }, as_start, as_tick, as_draw };
+const Game asteroids = { "RAUMFELS", CYAN, { "4/6 DREH 2 GO", "5 FEUER 7 JMP", "4 WELLEN" }, as_start, as_tick, as_draw, NULL };
 
 #ifdef TEST
 void test_classics(void) {

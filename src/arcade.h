@@ -23,12 +23,13 @@ typedef struct {
     void (*start)(void);
     void (*step)(unsigned pressed, unsigned held);
     void (*draw)(void);
+    void (*touch)(int tx, int ty); // optional in-game touch handler (NULL if unused)
 } Game;
 extern const Game snake, rally, blocks, mines, merge, tones, bricks, orbit;
 extern const Game pacman, frogger, sokoban, racer, asteroids;
 extern const Game chess, cables, pktloss, helpdesk, ray3d;
 extern const Game *const games[GAMES];
-extern int score, ticks; // reset by shell, game owns nonnegative score
+extern int score, ticks, mine_flag_mode; // reset by shell, game owns nonnegative score
 extern uint32_t canvas[240][320];
 void pixel(int x,int y,int c);
 void rect(int x,int y,int w,int h,int c);

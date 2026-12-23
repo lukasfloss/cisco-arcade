@@ -168,7 +168,15 @@ static void ch_draw(void) {
     frame(ox + ch_cx * cell, oy + ch_cy * cell, cell, cell, CYAN);
     frame(ox + ch_cx * cell + 1, oy + ch_cy * cell + 1, cell - 2, cell - 2, CYAN);
 }
-const Game chess = { "MINI SCHACH", WHITE, { "2/4/6/8 FELD", "5 WAHL/ZUG", "7 ABBRUCH" }, ch_start, ch_tick, ch_draw };
+static void ch_touch(int tx, int ty) {
+    if (ch_cpu_wait > 0) return;
+    int cell = 22, ox = X + (W - 8 * cell) / 2, oy = Y + (H - 8 * cell) / 2;
+    if (tx < ox || ty < oy || tx >= ox + 8 * cell || ty >= oy + 8 * cell) return;
+    ch_cx = (tx - ox) / cell;
+    ch_cy = (ty - oy) / cell;
+    ch_tick(ACT, 0);
+}
+const Game chess = { "MINI SCHACH", WHITE, { "2/4/6/8 FELD", "5 WAHL/ZUG", "7 ABBRUCH" }, ch_start, ch_tick, ch_draw, ch_touch };
 
 // ============================================================================
 // 7. CABLE CHAOS (Homelab Net-Puzzle, 6x6 garantierter Spanning-Tree)
@@ -280,7 +288,14 @@ static void cc_draw(void) {
     frame(ox + cc_cx * cell, oy + cc_cy * cell, cell, cell, GOLD);
     frame(ox + cc_cx * cell + 1, oy + cc_cy * cell + 1, cell - 2, cell - 2, GOLD);
 }
-const Game cables = { "CABLE CHAOS", CYAN, { "2/4/6/8 FELD", "5 KABEL DREH", "ALL AN SWITCH" }, cc_start, cc_tick, cc_draw };
+static void cc_touch(int tx, int ty) {
+    int cell = 28, ox = X + (W - CC_SZ * cell) / 2, oy = Y + (H - CC_SZ * cell) / 2;
+    if (tx < ox || ty < oy || tx >= ox + CC_SZ * cell || ty >= oy + CC_SZ * cell) return;
+    cc_cx = (tx - ox) / cell;
+    cc_cy = (ty - oy) / cell;
+    cc_tick(ACT, 0);
+}
+const Game cables = { "CABLE CHAOS", CYAN, { "2/4/6/8 FELD", "5 KABEL DREH", "ALL AN SWITCH" }, cc_start, cc_tick, cc_draw, cc_touch };
 
 // ============================================================================
 // 8. PACKET LOSS (Homelab: Datenpaket durch Firewalls & Switches zum Gateway)
@@ -390,7 +405,7 @@ static void pl_draw(void) {
     rect(X + pl_x - 5, Y + pl_y - 4, 10, 8, PINK);
     frame(X + pl_x - 5, Y + pl_y - 4, 10, 8, WHITE);
 }
-const Game pktloss = { "PACKET LOSS", PINK, { "2/4/6/8 ROUTE", "3 SWITCHES", "DANN ZUM GW" }, pl_start, pl_tick, pl_draw };
+const Game pktloss = { "PACKET LOSS", PINK, { "2/4/6/8 ROUTE", "3 SWITCHES", "DANN ZUM GW" }, pl_start, pl_tick, pl_draw, NULL };
 
 // ============================================================================
 // 9. HELPDESK (Homelab: 9 Server-Racks auf Ziffern 1-9 retten)
@@ -405,6 +420,19 @@ static void hd_start(void) {
     memset(hd_max, 0, sizeof hd_max);
     hd_lives = 3; hd_solved = 0; hd_cd = 25;
     statline("TICKETS", 0);
+}
+static void hd_press_rack(int i) {
+    if (i < 0 || i >= 9) return;
+    if (hd_sla[i] > 0) {
+        score += 40 + (hd_sla[i] * 40) / (hd_max[i] ? hd_max[i] : 1);
+        hd_sla[i] = 0; hd_solved++;
+        statline("TICKETS", hd_solved);
+        sound(600 + i * 45, 50);
+        if (hd_solved >= 30) { score += hd_lives * 150; finish(1); }
+    } else {
+        if (score >= 15) score -= 15;
+        sound(180, 60);
+    }
 }
 static void hd_tick(unsigned p, unsigned h) {
     (void)h;
@@ -425,16 +453,8 @@ static void hd_tick(unsigned p, unsigned h) {
     // Check keypad 1..9 (bits 1..9 in p)
     for (int i = 0; i < 9; i++) {
         if (p & (2u << i)) {
-            if (hd_sla[i] > 0) {
-                score += 40 + (hd_sla[i] * 40) / (hd_max[i] ? hd_max[i] : 1);
-                hd_sla[i] = 0; hd_solved++;
-                statline("TICKETS", hd_solved);
-                sound(600 + i * 45, 50);
-                if (hd_solved >= 30) { score += hd_lives * 150; finish(1); return; }
-            } else {
-                if (score >= 15) score -= 15;
-                sound(180, 60);
-            }
+            hd_press_rack(i);
+            if (hd_solved >= 30) return;
         }
     }
     for (int i = 0; i < 9; i++) {
@@ -470,7 +490,15 @@ static void hd_draw(void) {
     }
     for (int i = 0; i < hd_lives; i++) disk(X + 12 + i * 11, Y + 6, 3, MINT);
 }
-const Game helpdesk = { "HELPDESK", ORANGE, { "1-9 TICKET OK", "SLA BEACHTEN", "30 TICKETS" }, hd_start, hd_tick, hd_draw };
+static void hd_touch(int tx, int ty) {
+    int cw = 64, ch = 52, ox = X + 8, oy = Y + 14;
+    if (tx < ox || ty < oy || tx >= ox + 3 * cw || ty >= oy + 3 * ch) return;
+    int col = (tx - ox) / cw, row = (ty - oy) / ch;
+    int lx = (tx - ox) % cw, ly = (ty - oy) % ch;
+    if (lx >= cw - 6 || ly >= ch - 6) return;
+    hd_press_rack(row * 3 + col);
+}
+const Game helpdesk = { "HELPDESK", ORANGE, { "1-9 TICKET OK", "SLA BEACHTEN", "30 TICKETS" }, hd_start, hd_tick, hd_draw, hd_touch };
 
 // ============================================================================
 // 10. SERVERRAUM 3D (Wolfenstein-Style Integer DDA Raycaster)
@@ -612,7 +640,7 @@ static void r3_draw(void) {
     }
     rect(mx0 + (r3_px >> 8) * ms, my0 + (r3_py >> 8) * ms, ms, ms, WHITE);
 }
-const Game ray3d = { "SERVERRAUM", BLUE, { "2/8 LAUF 4/6", "5 RACK KUEHL", "DANN AUSGANG" }, r3_start, r3_tick, r3_draw };
+const Game ray3d = { "SERVERRAUM", BLUE, { "2/8 LAUF 4/6", "5 RACK KUEHL", "DANN AUSGANG" }, r3_start, r3_tick, r3_draw, NULL };
 
 #ifdef TEST
 void test_homelab(void) {

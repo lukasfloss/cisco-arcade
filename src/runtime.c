@@ -93,15 +93,31 @@ static int launch_gbc(int audio, int gbc_idx) {
         if (r < 0 && errno != EINTR) return 1;
     }
 }
+static void write_doom_opts(void) {
+    FILE *f = fopen("/tmp/doom-opts", "w");
+    if (!f) return;
+    fprintf(f, "warp=%d\nskill=%d\nvol=%d\n", doom_map, doom_skill, has_audio ? volume : 0);
+    fclose(f);
+}
+static void sync_vol_back(void) {
+    FILE *f = fopen("/tmp/arcade.vol", "r");
+    if (!f) return;
+    int v = -1;
+    if (fscanf(f, "%d", &v) == 1 && v >= 0 && v <= 4) volume = v;
+    fclose(f);
+    unlink("/tmp/arcade.vol");
+}
 static int run(uint32_t *target,int keys,int audio,int guard) {
     Input in={0};
     Touch ts;
     touch_open(&ts);
+    hw_init();
     uint32_t next=millis(),sample=next;
     unsigned count=0,tick=0;
     init_arcade(next^(uint32_t)time(NULL));
     load_state();
     has_audio=audio;
+    hw_led_mute(volume==0);
     if(audio)speaker_start();
     int rc=0;
     while(!stopped && !leave){
@@ -123,19 +139,33 @@ static int run(uint32_t *target,int keys,int audio,int guard) {
             touch_tap(tx,ty);
             tapped=1;
         }
+        int hk=hw_hook_poll();
+        if(hk>0 && mode==PLAY) { mode=PAUSED; hook_paused=1; silence(); tapped=1; }
+        else if(hk<0 && mode==PAUSED && hook_paused) { mode=PLAY; hook_paused=0; tapped=1; }
+        hw_led_mute(volume==0);
+        if(mode!=before) {
+            if(mode==SYSINFO) hw_sysinfo_refresh();
+            if(mode==SUMMARY) hw_led_event(won ? HW_EVT_WIN : HW_EVT_LOSE);
+            else if(mode==LOBBY || mode==PLAY) hw_led_event(HW_EVT_NONE);
+        }
         if(mode==LOAD_GBC) {
             save_state();
             render();
             present(target);
             speaker_close();
             touch_close(&ts);
+            hw_close();
             grab(keys,0);
             close(keys);
+            unlink("/tmp/arcade.vol");
             gbc_result=launch_gbc(audio, is_gbc(chosen) ? chosen - GBC_FIRST : 0);
             if(stopped)break;
+            sync_vol_back();
             keys=open_keys();
             if(keys<0){rc=4;break;}
             touch_open(&ts);
+            hw_init();
+            hw_led_mute(volume==0);
             in=(Input){0};
             mode=gbc_result==0 ? LOBBY : GBC_ERROR;
             fps=count=tick=0;
@@ -149,13 +179,19 @@ static int run(uint32_t *target,int keys,int audio,int guard) {
             present(target);
             speaker_close();
             touch_close(&ts);
+            hw_close();
             grab(keys,0);
             close(keys);
+            unlink("/tmp/arcade.vol");
+            write_doom_opts();
             fd_result=launch_freedoom(guard,fd_sound());
             if(stopped)break;
+            sync_vol_back();
             keys=open_keys();
             if(keys<0){rc=4;break;}
             touch_open(&ts);
+            hw_init();
+            hw_led_mute(volume==0);
             // Fresh input descriptor and empty queue: don't replay the key
             // that ended Freedoom. Discard elapsed game time and cached rows.
             in=(Input){0};
@@ -178,6 +214,7 @@ static int run(uint32_t *target,int keys,int audio,int guard) {
             count=0; sample=now;
         }
     }
+    hw_close();
     touch_close(&ts);
     speaker_close();
     save_state();

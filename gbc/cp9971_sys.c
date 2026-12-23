@@ -12,6 +12,7 @@
 #include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
@@ -22,12 +23,15 @@
 #include "fb.h"
 #include "hw.h"
 #include "input.h"
+#include "lcd.h"
 #include "loader.h"
 #include "mem.h"
+#include "palette.h"
 #include "pcm.h"
 #include "rc.h"
 #include "rckeys.h"
 #include "rtc.h"
+#include "save.h"
 #include "sound.h"
 #include "sys.h"
 
@@ -43,10 +47,16 @@ rcvar_t menu_exports[] = { RCV_END };
 
 // 160x144 32-bit render buffer populated by gnuboy
 static uint32_t gb_buf[144][160];
+static uint32_t prev_gb[144][160];
 static uint32_t *fb_map = NULL;
 static int fb_fd = -1;
 static int key_fd = -1;
 static int key_grabbed = 0;
+static int touch_fd = -1;
+static int hook_fd = -1;
+static int hook_off = 0;
+static int touch_down = 0, touch_rx = 0, touch_ry = 0;
+static uint64_t last_tap_us = 0;
 
 static int vol_level = 2;
 static int saved_vol = 2;
@@ -54,13 +64,21 @@ static int vol_banner = 0;
 static int mute_flush = 0;
 static int show_fps = 1;
 static int turbo_held = 0;
+static int turbo_toggle = 0;
 static int saved_banner = 0;
+static char status_msg[16] = "";
+static uint32_t status_col = 0x51f9bb;
 static int quit_req = 0;
 static int max_frames = 0;
 static int rendered_frames = 0;
 static int cur_fps = 0;
 static uint32_t last_sram_hash = 0;
 static int frame_tick = 0;
+static int need_full_repaint = 1;
+static int last_hud_sig = -1;
+static uint64_t last_frame_us = 0;
+static int auto_skip = 0;
+static char state_path[256] = "";
 
 // G.711 RTP audio state (8 kHz mono, 160 samples = 20 ms)
 static byte pcm_buf[160];
@@ -84,7 +102,7 @@ static const uint8_t hud_glyph[128][5] = {
     ['3']={34,65,73,73,54},['4']={24,20,18,127,16},['5']={39,69,69,69,57},
     ['6']={62,73,73,73,50},['7']={1,113,9,5,3},['8']={54,73,73,73,54},
     ['9']={38,73,73,73,62},['=']={20,20,20,20,20},['#']={20,127,20,127,20},
-    ['*']={20,8,62,8,20},['-']={8,8,8,8,8},[' ' ]={0,0,0,0,0},
+    ['*']={20,8,62,8,20},['-']={8,8,8,8,8},['+']={8,8,62,8,8},[' ' ]={0,0,0,0,0},
 };
 
 static void draw_rect(int x, int y, int w, int h, uint32_t col) {
@@ -136,6 +154,12 @@ static uint32_t hash_sram(void) {
     return h;
 }
 
+static void set_status(const char *msg, uint32_t col) {
+    snprintf(status_msg, sizeof status_msg, "%s", msg);
+    status_col = col;
+    saved_banner = 110;
+}
+
 static void persist_saves(int force) {
     if (!mbc.batt || !ram.loaded) return;
     uint32_t h = hash_sram();
@@ -143,8 +167,147 @@ static void persist_saves(int force) {
     if (sram_save() == 0) {
         rtc_save();
         last_sram_hash = h;
-        saved_banner = 90;
+        set_status("SAVED", 0x51f9bb);
     }
+}
+
+// Compact PackBits-style RLE for quick save states (~12-28 KiB per CGB game)
+static size_t rle_encode(const uint8_t *in, size_t n, uint8_t *out) {
+    size_t i = 0, o = 0;
+    while (i < n) {
+        size_t run = 1;
+        while (i + run < n && run < 128 && in[i + run] == in[i]) run++;
+        if (run >= 3) {
+            out[o++] = (uint8_t)(257 - run);
+            out[o++] = in[i];
+            i += run;
+        } else {
+            size_t start = i, lit = 0;
+            while (i < n && lit < 128) {
+                if (i + 2 < n && in[i] == in[i + 1] && in[i] == in[i + 2]) break;
+                i++; lit++;
+            }
+            out[o++] = (uint8_t)(lit - 1);
+            memcpy(out + o, in + start, lit);
+            o += lit;
+        }
+    }
+    return o;
+}
+
+static int rle_decode(const uint8_t *in, size_t in_len, uint8_t *out, size_t want) {
+    size_t i = 0, o = 0;
+    while (i < in_len && o < want) {
+        uint8_t ctl = in[i++];
+        if (ctl < 128) {
+            size_t lit = (size_t)ctl + 1;
+            if (i + lit > in_len || o + lit > want) return -1;
+            memcpy(out + o, in + i, lit);
+            i += lit; o += lit;
+        } else if (ctl > 128) {
+            size_t run = 257 - (size_t)ctl;
+            if (i >= in_len || o + run > want) return -1;
+            memset(out + o, in[i++], run);
+            o += run;
+        }
+    }
+    return o == want ? 0 : -1;
+}
+
+static int quick_state_save(void) {
+    if (!state_path[0]) return -1;
+    // Check free space if creating a new state file (keep >= 128 KiB flash headroom)
+    if (access(state_path, F_OK) != 0) {
+        struct statvfs st;
+        const char *slash = strrchr(state_path, '/');
+        char dir[256];
+        if (slash && (size_t)(slash - state_path) < sizeof dir) {
+            memcpy(dir, state_path, (size_t)(slash - state_path));
+            dir[slash - state_path] = '\0';
+            if (statvfs(dir, &st) == 0) {
+                unsigned long long free_kb = ((unsigned long long)st.f_bavail * st.f_frsize) / 1024ULL;
+                if (free_kb < 160ULL) { set_status("FLASH FULL", 0xff586c); return -1; }
+            }
+        }
+    }
+    FILE *tf = tmpfile();
+    if (!tf) return -1;
+    savestate(tf);
+    long sz = ftell(tf);
+    if (sz <= 0 || sz > 262144) { fclose(tf); return -1; }
+    uint8_t *raw = malloc((size_t)sz);
+    uint8_t *comp = malloc((size_t)sz + (size_t)sz / 64 + 32);
+    if (!raw || !comp) { free(raw); free(comp); fclose(tf); return -1; }
+    fseek(tf, 0, SEEK_SET);
+    int rd_ok = (fread(raw, 1, (size_t)sz, tf) == (size_t)sz);
+    fclose(tf);
+    if (!rd_ok) { free(raw); free(comp); return -1; }
+
+    size_t clen = rle_encode(raw, (size_t)sz, comp);
+    free(raw);
+    char tmp_path[280];
+    snprintf(tmp_path, sizeof tmp_path, "%s.tmp", state_path);
+    int fd = open(tmp_path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    int ok = 0;
+    if (fd >= 0) {
+        uint8_t hdr[8] = { 'G', 'S', '1', 0,
+            (uint8_t)(sz & 0xff), (uint8_t)((sz >> 8) & 0xff),
+            (uint8_t)((sz >> 16) & 0xff), (uint8_t)((sz >> 24) & 0xff) };
+        ok = (write(fd, hdr, 8) == 8) && (write(fd, comp, clen) == (ssize_t)clen) && (fsync(fd) == 0);
+        if (close(fd) != 0) ok = 0;
+    }
+    free(comp);
+    if (!ok || rename(tmp_path, state_path) != 0) {
+        unlink(tmp_path);
+        set_status("ST ERR", 0xff586c);
+        return -1;
+    }
+    persist_saves(1);
+    set_status("ST SAVED", 0x51f9bb);
+    return 0;
+}
+
+static int quick_state_load(void) {
+    if (!state_path[0]) return -1;
+    FILE *f = fopen(state_path, "rb");
+    if (!f) { set_status("NO STATE", 0xffd66b); return -1; }
+    uint8_t hdr[8];
+    if (fread(hdr, 1, 8, f) != 8 || memcmp(hdr, "GS1\0", 4) != 0) {
+        fclose(f); set_status("BAD STATE", 0xff586c); return -1;
+    }
+    uint32_t raw_len = (uint32_t)hdr[4] | ((uint32_t)hdr[5] << 8) |
+                       ((uint32_t)hdr[6] << 16) | ((uint32_t)hdr[7] << 24);
+    if (raw_len < 4096 || raw_len > 262144) {
+        fclose(f); set_status("BAD STATE", 0xff586c); return -1;
+    }
+    fseek(f, 0, SEEK_END);
+    long fsz = ftell(f);
+    if (fsz <= 8 || fsz > 300000) { fclose(f); return -1; }
+    size_t clen = (size_t)(fsz - 8);
+    uint8_t *comp = malloc(clen);
+    uint8_t *raw = malloc(raw_len);
+    if (!comp || !raw) { free(comp); free(raw); fclose(f); return -1; }
+    fseek(f, 8, SEEK_SET);
+    int ok = (fread(comp, 1, clen, f) == clen) && (rle_decode(comp, clen, raw, raw_len) == 0);
+    fclose(f);
+    free(comp);
+    if (!ok) { free(raw); set_status("BAD STATE", 0xff586c); return -1; }
+    FILE *tf = tmpfile();
+    if (!tf) { free(raw); return -1; }
+    ok = (fwrite(raw, 1, raw_len, tf) == raw_len);
+    free(raw);
+    if (ok) {
+        fseek(tf, 0, SEEK_SET);
+        loadstate(tf);
+        vram_dirty();
+        pal_dirty();
+        sound_dirty();
+        mem_updatemap();
+        need_full_repaint = 1;
+        set_status("ST LOADED", 0x46e0fc);
+    }
+    fclose(tf);
+    return ok ? 0 : -1;
 }
 
 // ---- Timing / system helpers ----
@@ -171,7 +334,7 @@ int sys_elapsed(struct timeval *prev) {
 }
 
 void sys_sleep(int us) {
-    if (turbo_held || us <= 0) return;
+    if (turbo_held || turbo_toggle || us <= 0) return;
     if (us > 50000) us = 50000;
     struct timespec req = { .tv_sec = 0, .tv_nsec = (long)us * 1000L };
     nanosleep(&req, NULL);
@@ -245,11 +408,19 @@ void vid_begin(void) {}
 static uint64_t fps_sample_t = 0;
 static int fps_sample_n = 0;
 
-void vid_end(void) {
-    if (!fb_map) return;
-    frame_tick++;
-    rendered_frames++;
+static void draw_side_btn(int x, int y, int w, int h, const char *lbl, uint32_t bg, uint32_t border, uint32_t fg) {
+    draw_rect(x, y, w, h, bg);
+    draw_rect(x, y, w, 2, border);
+    draw_rect(x, y + h - 2, w, 2, border);
+    draw_rect(x, y, 2, h, border);
+    draw_rect(x + w - 2, y, 2, h, border);
+    int tw = (int)strlen(lbl) * 6;
+    int tx = x + (w - tw) / 2;
+    int ty = y + (h - 7) / 2;
+    draw_text(tx, ty, lbl, 1, fg);
+}
 
+static void draw_chrome(void) {
     // Full border repaint prevents Cisco UI bleed-through
     draw_rect(0, 0, 640, 24, 0x080f20);
     draw_rect(0, 456, 640, 24, 0x080f20);
@@ -262,25 +433,28 @@ void vid_end(void) {
     draw_rect(78, 24, 2, 432, 0x263954);
     draw_rect(560, 24, 2, 432, 0x263954);
 
-    // 3x scale: 160x144 -> 480x432 at (80, 24)
-    for (int y = 0; y < 144; y++) {
-        const uint32_t *src = gb_buf[y];
-        uint32_t *r0 = fb_map + (24 + y * 3) * 640 + 80;
-        uint32_t *r1 = r0 + 640;
-        uint32_t *r2 = r1 + 640;
-        for (int x = 0; x < 160; x++) {
-            uint32_t c = 0xff000000u | src[x];
-            int dx = x * 3;
-            r0[dx] = r0[dx+1] = r0[dx+2] = c;
-            r1[dx] = r1[dx+1] = r1[dx+2] = c;
-            r2[dx] = r2[dx+1] = r2[dx+2] = c;
-        }
-    }
+    // Left touch sidebar (save state / load state / turbo)
+    draw_side_btn(4,  48, 70, 64, "SAVE",  0x142640, 0x51f9bb, 0xf5f6ea);
+    draw_side_btn(4, 132, 70, 64, "LOAD",  0x142640, 0x46e0fc, 0xf5f6ea);
+    int tb = turbo_held || turbo_toggle;
+    draw_side_btn(4, 216, 70, 64, "TURBO", tb ? 0x4a3b14 : 0x142640, tb ? 0xffd66b : 0x263954, tb ? 0xffd66b : 0x94afc8);
+
+    // Right touch sidebar (volume / mute / menu)
+    draw_side_btn(566,  48, 70, 64, "VOL +", 0x142640, 0x51f9bb, 0xf5f6ea);
+    draw_side_btn(566, 132, 70, 64, "VOL -", 0x142640, 0x94afc8, 0xf5f6ea);
+    int mt = (vol_level == 0);
+    draw_side_btn(566, 216, 70, 64, "MUTE",  mt ? 0x4a1822 : 0x142640, mt ? 0xff586c : 0x263954, mt ? 0xff586c : 0x94afc8);
+    draw_side_btn(566, 356, 70, 64, "MENUE", 0x192b48, 0xffd66b, 0xffd66b);
 
     // Bottom key legend
     draw_text(86, 463, "5=A  7=B  9=START  1=SEL  3=TURBO  #=SAVE  *=MENUE", 1, 0x94afc8);
+}
 
-    // FPS top-left (away from Cisco loading spinner on top-right)
+void vid_end(void) {
+    if (!fb_map) return;
+    frame_tick++;
+    rendered_frames++;
+
     uint64_t now = mono_us();
     fps_sample_n++;
     if (fps_sample_t == 0) fps_sample_t = now;
@@ -289,29 +463,72 @@ void vid_end(void) {
         fps_sample_n = 0;
         fps_sample_t = now;
     }
-    if (show_fps) {
-        char fbuf[20];
-        if (cur_fps > 0) snprintf(fbuf, sizeof fbuf, "%d FPS", cur_fps);
-        else snprintf(fbuf, sizeof fbuf, "-- FPS");
-        draw_text(10, 5, fbuf, 2, 0x51f9bb);
-    }
-    if (turbo_held) {
-        draw_text(270, 5, "TURBO", 2, 0xffd66b);
-    }
-    if (vol_banner > 0) {
-        vol_banner--;
-        if (vol_level <= 0) {
-            draw_text(165, 5, "MUTE", 2, 0xff586c);
-        } else {
-            char vbuf[16];
-            snprintf(vbuf, sizeof vbuf, "VOL %d", vol_level);
-            draw_text(165, 5, vbuf, 2, 0x51f9bb);
+
+    int hud_sig = (cur_fps << 8) ^ (show_fps << 4) ^ ((turbo_held || turbo_toggle) << 3) ^
+                  (vol_level << 1) ^ (vol_banner > 0 ? 1 : 0) ^ (saved_banner > 0 ? 0x40 : 0);
+    int full = need_full_repaint || (frame_tick % 25 == 1);
+
+    if (full || hud_sig != last_hud_sig) {
+        if (full) draw_chrome();
+        else draw_rect(0, 0, 640, 22, 0x080f20);
+        if (show_fps) {
+            char fbuf[20];
+            if (cur_fps > 0) snprintf(fbuf, sizeof fbuf, "%d FPS", cur_fps);
+            else snprintf(fbuf, sizeof fbuf, "-- FPS");
+            draw_text(10, 5, fbuf, 2, 0x51f9bb);
         }
+        if (turbo_held || turbo_toggle) {
+            draw_text(270, 5, "TURBO", 2, 0xffd66b);
+        }
+        if (vol_banner > 0) {
+            if (vol_level <= 0) draw_text(165, 5, "MUTE", 2, 0xff586c);
+            else {
+                char vbuf[16];
+                snprintf(vbuf, sizeof vbuf, "VOL %d", vol_level);
+                draw_text(165, 5, vbuf, 2, 0x51f9bb);
+            }
+        }
+        if (saved_banner > 0 && status_msg[0]) {
+            draw_text(410, 5, status_msg, 2, status_col);
+        }
+        last_hud_sig = hud_sig;
     }
-    if (saved_banner > 0) {
-        saved_banner--;
-        draw_text(440, 5, "SAVED", 2, 0x51f9bb);
+    if (vol_banner > 0) vol_banner--;
+    if (saved_banner > 0) saved_banner--;
+
+    // Dirty-row 3x scale: 160x144 -> 480x432 at (80, 24)
+    if (fb.enabled) {
+        for (int y = 0; y < 144; y++) {
+            const uint32_t *src = gb_buf[y];
+            if (!full && memcmp(prev_gb[y], src, 160 * sizeof(uint32_t)) == 0) continue;
+            memcpy(prev_gb[y], src, 160 * sizeof(uint32_t));
+            uint32_t *r0 = fb_map + (24 + y * 3) * 640 + 80;
+            uint32_t *r1 = r0 + 640;
+            uint32_t *r2 = r1 + 640;
+            for (int x = 0; x < 160; x++) {
+                uint32_t c = 0xff000000u | src[x];
+                int dx = x * 3;
+                r0[dx] = r0[dx+1] = r0[dx+2] = c;
+                r1[dx] = r1[dx+1] = r1[dx+2] = c;
+                r2[dx] = r2[dx+1] = r2[dx+2] = c;
+            }
+        }
+        need_full_repaint = 0;
     }
+
+    // Light auto-frameskip on slow frames (disabled during deterministic --frames tests)
+    if (max_frames == 0 && !turbo_held && !turbo_toggle) {
+        if (last_frame_us > 0 && (now - last_frame_us) > 21000ULL && auto_skip == 0) {
+            auto_skip = 1;
+            fb.enabled = 0;
+        } else {
+            auto_skip = 0;
+            fb.enabled = 1;
+        }
+    } else {
+        fb.enabled = 1;
+    }
+    last_frame_us = now;
 
     // Periodic autosave check every ~30s (only writes if SRAM changed)
     if (frame_tick % 1800 == 0) persist_saves(0);
@@ -322,7 +539,34 @@ void vid_end(void) {
     }
 }
 
+static int last_led_mute = -1, last_led_turbo = -1;
+
+static void set_cp_led(uint16_t led, uint8_t color, uint8_t mode) {
+    if (getenv("GBC_FB")) return;
+    int fd = open("/dev/led1", O_WRONLY);
+    if (fd < 0) return;
+    uint8_t cmd[4] = { (uint8_t)(led & 0xffu), (uint8_t)(led >> 8), color, mode };
+    ssize_t w = write(fd, cmd, 4);
+    (void)w;
+    close(fd);
+}
+
+static void sync_cp_leds(void) {
+    int m = (vol_level == 0) ? 1 : 0;
+    if (m != last_led_mute) {
+        last_led_mute = m;
+        set_cp_led(30, m ? 2 : 0, m ? 2 : 1); // RTLED_MUTE red on/off
+    }
+    int tb = (turbo_held || turbo_toggle) ? 1 : 0;
+    if (tb != last_led_turbo) {
+        last_led_turbo = tb;
+        set_cp_led(9, tb ? 3 : 0, tb ? 2 : 1); // FKEY_LEFT_1 amber on/off
+    }
+}
+
 void vid_close(void) {
+    set_cp_led(9, 0, 1);
+    set_cp_led(30, 0, 1);
     if (fb_map) {
         munmap(fb_map, 640 * 480 * 4);
         fb_map = NULL;
@@ -337,19 +581,71 @@ void vid_close(void) {
         key_fd = -1;
         key_grabbed = 0;
     }
+    if (touch_fd >= 0) { close(touch_fd); touch_fd = -1; }
+    if (hook_fd >= 0) { close(hook_fd); hook_fd = -1; }
 }
 
-// ---- Keypad input (/dev/input/keypad0) ----
+// ---- Keypad, Touchscreen & Hookswitch input ----
 typedef struct { uint32_t s, us; uint16_t type, code; int32_t value; } EvKey;
+typedef struct { int32_t x, y, pressure; uint32_t s, us; } TsSample;
+
+static void ensure_rtp(void);
+
+static void vol_up_act(void) {
+    if (vol_level < 4) vol_level++;
+    saved_vol = vol_level;
+    ensure_rtp();
+    vol_banner = 120;
+    need_full_repaint = 1;
+}
+
+static void vol_dn_act(void) {
+    if (vol_level > 0) vol_level--;
+    if (vol_level > 0) saved_vol = vol_level;
+    else mute_flush = 2;
+    vol_banner = 120;
+    need_full_repaint = 1;
+}
+
+static void mute_toggle_act(void) {
+    if (vol_level > 0) {
+        saved_vol = vol_level;
+        vol_level = 0;
+        mute_flush = 2;
+    } else {
+        vol_level = saved_vol > 0 ? saved_vol : 2;
+        ensure_rtp();
+    }
+    vol_banner = 120;
+    need_full_repaint = 1;
+}
 
 void kb_init(void) {
     const char *env_k = getenv("GBC_KEYS");
     const char *path = (env_k && *env_k) ? env_k : "/dev/input/keypad0";
     key_fd = open(path, O_RDONLY | O_NONBLOCK);
-    if (key_fd < 0) return;
-    if (!(env_k && *env_k)) {
+    if (key_fd >= 0 && !(env_k && *env_k)) {
         if (ioctl(key_fd, 0x40044590, (void *)1) == 0) key_grabbed = 1;
     }
+    const char *env_t = getenv("GBC_TOUCH");
+    const char *tpath = (env_t && *env_t) ? env_t : ((env_k && *env_k) ? NULL : "/dev/input/touchscreen0");
+    if (tpath) {
+        touch_fd = open(tpath, O_RDONLY | O_NONBLOCK);
+        if (touch_fd >= 0 && !(env_t && *env_t)) {
+            TsSample dump[16];
+            while (read(touch_fd, dump, sizeof dump) > 0) {}
+        }
+    }
+    const char *env_h = getenv("GBC_HOOK");
+    const char *hpath = (env_h && *env_h) ? env_h : ((env_k && *env_k) ? NULL : "/dev/input/hookswitch0");
+    if (hpath) {
+        hook_fd = open(hpath, O_RDONLY | O_NONBLOCK);
+        if (hook_fd >= 0 && !(env_h && *env_h)) {
+            uint32_t dump[16];
+            while (read(hook_fd, dump, sizeof dump) > 0) {}
+        }
+    }
+    sync_cp_leds();
 }
 void kb_poll(void) {}
 void kb_close(void) {}
@@ -357,7 +653,71 @@ void joy_init(void) {}
 void joy_poll(void) {}
 void joy_close(void) {}
 
-static void ensure_rtp(void);
+static void poll_touch_and_hook(void) {
+    if (touch_fd >= 0) {
+        TsSample s[32];
+        ssize_t n = read(touch_fd, s, sizeof s);
+        if (n > 0 && (n % (ssize_t)sizeof(TsSample)) == 0) {
+            int cnt = (int)(n / (ssize_t)sizeof(TsSample));
+            uint64_t now = mono_us();
+            for (int i = 0; i < cnt; i++) {
+                if (s[i].pressure > 0) {
+                    touch_rx = s[i].x; touch_ry = s[i].y; touch_down = 1;
+                } else if (touch_down) {
+                    touch_down = 0;
+                    if (now - last_tap_us >= 180000ULL) {
+                        last_tap_us = now;
+                        int x = touch_rx, y = touch_ry;
+                        if (x >= 0 && x < 80) {
+                            if (y >= 44 && y <= 118) quick_state_save();
+                            else if (y >= 126 && y <= 202) quick_state_load();
+                            else if (y >= 210 && y <= 286) { turbo_toggle = !turbo_toggle; need_full_repaint = 1; }
+                        } else if (x >= 560 && x < 640) {
+                            if (y >= 44 && y <= 118) vol_up_act();
+                            else if (y >= 126 && y <= 202) vol_dn_act();
+                            else if (y >= 210 && y <= 286) mute_toggle_act();
+                            else if (y >= 348 && y <= 430) { quit_req = 1; emu_pause(1); return; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (hook_fd >= 0) {
+        // Cisco hookswitch.ko emits 4-byte uint32_t: 0=OFFHOOK, 1=ONHOOK
+        uint32_t hev[8];
+        ssize_t n = read(hook_fd, hev, sizeof hev);
+        if (n > 0 && (n % (ssize_t)sizeof(uint32_t)) == 0) {
+            int cnt = (int)(n / (ssize_t)sizeof(uint32_t));
+            for (int i = 0; i < cnt; i++) {
+                if (hev[i] == 0u) hook_off = 1;
+                else if (hev[i] == 1u) hook_off = 0;
+            }
+        }
+        // Hold emulation paused while handset is lifted (boss-key)
+        while (hook_off && !sig_stop && !quit_req) {
+            if (fb_map) {
+                draw_rect(180, 196, 280, 88, 0x080f20);
+                draw_rect(180, 196, 280, 2, 0xffd66b);
+                draw_rect(180, 282, 280, 2, 0xffd66b);
+                draw_text(260, 214, "PAUSE", 3, 0xffd66b);
+                draw_text(218, 252, "HOERER ABGENOMMEN", 1, 0xf5f6ea);
+            }
+            struct timespec sl = { .tv_sec = 0, .tv_nsec = 40000000L };
+            nanosleep(&sl, NULL);
+            ssize_t m = read(hook_fd, hev, sizeof hev);
+            if (m > 0 && (m % (ssize_t)sizeof(uint32_t)) == 0) {
+                int cnt = (int)(m / (ssize_t)sizeof(uint32_t));
+                for (int i = 0; i < cnt; i++) {
+                    if (hev[i] == 0u) hook_off = 1;
+                    else if (hev[i] == 1u) hook_off = 0;
+                }
+            }
+            if (!hook_off) need_full_repaint = 1;
+        }
+    }
+    sync_cp_leds();
+}
 
 void ev_poll(int wait) {
     (void)wait;
@@ -365,6 +725,8 @@ void ev_poll(int wait) {
         emu_pause(1);
         return;
     }
+    poll_touch_and_hook();
+    if (quit_req) return;
     if (key_fd < 0) return;
     EvKey ev[16];
     ssize_t n = read(key_fd, ev, sizeof ev);
@@ -384,37 +746,11 @@ void ev_poll(int wait) {
         case 0x20a:             pad_set(PAD_START, down); break;
         case 0x202:             pad_set(PAD_SELECT, down); break;
         case 0x204:             turbo_held = down; break;
-        case 0x201: if (edge) show_fps = !show_fps; break;
-        case 0x21e: // Volume +
-            if (edge) {
-                if (vol_level < 4) vol_level++;
-                saved_vol = vol_level;
-                ensure_rtp();
-                vol_banner = 120;
-            }
-            break;
-        case 0x21f: // Volume -
-            if (edge) {
-                if (vol_level > 0) vol_level--;
-                if (vol_level > 0) saved_vol = vol_level;
-                else mute_flush = 2;
-                vol_banner = 120;
-            }
-            break;
-        case 0x22a: // Mute (Microphone key)
-            if (edge) {
-                if (vol_level > 0) {
-                    saved_vol = vol_level;
-                    vol_level = 0;
-                    mute_flush = 2;
-                } else {
-                    vol_level = saved_vol > 0 ? saved_vol : 2;
-                    ensure_rtp();
-                }
-                vol_banner = 120;
-            }
-            break;
-        case 0x20c: if (edge) persist_saves(1); break;
+        case 0x201: if (edge) { show_fps = !show_fps; need_full_repaint = 1; } break;
+        case 0x21e: if (edge) vol_up_act(); break;
+        case 0x21f: if (edge) vol_dn_act(); break;
+        case 0x22a: if (edge) mute_toggle_act(); break;
+        case 0x20c: if (edge) quick_state_save(); break;
         case 0x20b: case 0x20d: case 0x22b:
             if (edge) {
                 quit_req = 1;
@@ -563,6 +899,8 @@ int main(int argc, char **argv) {
         save_name = len ? derived : "rom";
     }
 
+    snprintf(state_path, sizeof state_path, "%s/%s.st", save_dir, save_name);
+
     init_exports();
     char *sdir = (char *)save_dir;
     char *sname = (char *)save_name;
@@ -585,6 +923,10 @@ int main(int argc, char **argv) {
     emu_run();
 
     persist_saves(1);
+    if (!getenv("GBC_FB")) {
+        FILE *vf = fopen("/tmp/arcade.vol", "w");
+        if (vf) { fprintf(vf, "%d\n", vol_level); fclose(vf); }
+    }
     vid_close();
     pcm_close();
     return 0;

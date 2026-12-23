@@ -150,7 +150,7 @@ static void snake_draw(void)
 }
 
 const Game snake={"KABELWURM",MINT,{"2468 LENKEN","5 TURBO","32 PAKETE"},
-                  snake_start,snake_step,snake_draw};
+                  snake_start,snake_step,snake_draw,NULL};
 
 /* Farbfunk. The links of a falling piece break on landing. */
 enum { BW=8, BH=13, BN=BW*BH, TARGET=128, CONTROL=0, FALL, FLASH };
@@ -381,7 +381,7 @@ static void blocks_draw(void)
 }
 
 const Game blocks={"FARBFUNK",PINK,{"4 6 SCHIEBEN","2 5 DREHEN","8 AB 9 FALL"},
-                   blocks_start,blocks_step,blocks_draw};
+                   blocks_start,blocks_step,blocks_draw,NULL};
 
 /* Fusion. Each cell stores the exponent. Source-to-target mapping also
    drives the slide, so a failed move never changes the preview or history. */
@@ -560,7 +560,7 @@ static void merge_draw(void)
 }
 
 const Game merge={"FUSION",GOLD,{"2468 SCHIEBEN","7 ZURUECK 1X","ZIEL 2048"},
-                  merge_start,merge_step,merge_draw};
+                  merge_start,merge_step,merge_draw,NULL};
 
 #ifdef TEST
 void test_grid(void)

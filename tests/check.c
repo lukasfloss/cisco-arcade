@@ -196,6 +196,27 @@ static void touch_test(void) {
     update(MUTE, 0);   assert(volume == 4);
     update(VOL_DN, 0); assert(volume == 3);
     update(VOL_DN, 0); assert(volume == 2);
+    // Test DOOM level/skill options and SYSINFO screen via touch & keys
+    mode = OPTIONS; doom_map = 1; doom_skill = 2;
+    update(K3, 0); assert(doom_map == 2);
+    update(K1, 0); assert(doom_map == 1);
+    update(AUX, 0); assert(doom_skill == 3);
+    update(ALT, 0); assert(doom_skill == 2);
+    touch_tap(160, 170); assert(mode == SYSINFO);
+    render();
+    touch_tap(160, 120); assert(mode == LOBBY);
+    // Test in-game touch: Minesweeper (flag toggle + cell tap), Cable Chaos, Helpdesk, Chess
+    chosen = 3; update(ACT, 0); assert(mode == PLAY && mine_flag_mode == 0);
+    touch_tap(268, 182); assert(mine_flag_mode == 1); // toggle to flag mode
+    touch_tap(X + 5 + 10, Y + 19 + 10); // place flag on cell (0,0)
+    touch_tap(268, 182); assert(mine_flag_mode == 0); // back to reveal mode
+    touch_tap(X + 5 + 5*18 + 8, Y + 19 + 4*18 + 8); // open center cell
+    assert(score > 0);
+    chosen = 14; update(STAR, 0); update(ACT, 0); assert(mode == PLAY); // Cable Chaos
+    touch_tap(160, 120); // rotate tile via touch
+    chosen = 13; update(STAR, 0); update(ACT, 0); assert(mode == PLAY); // Mini-Schach
+    touch_tap(24 + 4*22 + 10, 32 + 6*22 + 10); // select white pawn e2
+    touch_tap(24 + 4*22 + 10, 32 + 4*22 + 10); // move pawn to e4
     render();
     puts("PASS touch driver, debounce, calibration mapping and menu/in-game hitboxes");
 }

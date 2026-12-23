@@ -65,7 +65,7 @@ def session_check():
         press(0x221)
         wait_for(lambda: (root / "arcade.sav").exists())
         data = (root / "arcade.sav").read_bytes()
-        assert struct.unpack_from("<III", data) == (0x43413033, 1, 1)
+        assert struct.unpack_from("<III", data) == (0x43413034, 1, 0x101)
         # Navigate to page 2 (all 9 tiles are native arcade games)
         press(0x224); press(0x224); press(0x224)
         time.sleep(.08)

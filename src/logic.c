@@ -69,6 +69,7 @@ static void mine_start(void)
     memset(&field, 0, sizeof field);
     field.cursor = CELLS / 2;
     field.blast = -1;
+    mine_flag_mode = 0;
     statline("FLAGGEN", BOMBS);
 }
 
@@ -194,9 +195,25 @@ static void mine_draw(void)
     for (int i = 0; i < CELLS; ++i) draw_tile(i);
 }
 
+static void mine_touch(int tx, int ty)
+{
+    if (field.blast >= 0 || field.opened == SAFE) return;
+    if (tx >= 225 && tx <= 312 && ty >= 170 && ty <= 196) {
+        mine_flag_mode = !mine_flag_mode;
+        sound(mine_flag_mode ? 880 : 520, 45);
+        return;
+    }
+    int ox = X + 5, oy = Y + 19;
+    if (tx < ox || ty < oy) return;
+    int col = (tx - ox) / 18, row = (ty - oy) / 18;
+    if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return;
+    field.cursor = row * COLS + col;
+    mine_step(mine_flag_mode ? ALT : ACT, 0);
+}
+
 const Game mines = {
     "MINENFELD", GOLD, {"2468 BEWEGEN", "5 OEFFNEN", "7/9 FLAGGE"},
-    mine_start, mine_step, mine_draw
+    mine_start, mine_step, mine_draw, mine_touch
 };
 
 enum { ROUNDS = 12 };
@@ -338,9 +355,22 @@ static void tone_draw(void)
     }
 }
 
+static void tone_touch(int tx, int ty)
+{
+    if (echo.phase != REPLY) return;
+    for (int d = 1; d <= 9; ++d) {
+        int kx = X + 15 + (d - 1) % 3 * 61;
+        int ky = Y + 48 + (d - 1) / 3 * 36;
+        if (tx >= kx && tx < kx + 56 && ty >= ky && ty < ky + 30) {
+            tone_step(1u << d, 0);
+            return;
+        }
+    }
+}
+
 const Game tones = {
     "ECHO 123", LILAC, {"FOLGE MERKEN", "1-9 EINGABE", "12 RUNDEN"},
-    tone_start, tone_step, tone_draw
+    tone_start, tone_step, tone_draw, tone_touch
 };
 
 #ifdef TEST

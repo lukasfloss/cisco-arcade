@@ -21,7 +21,11 @@ static uint32_t checksum(const State *s){
     return sum_bytes(s,offsetof(State,check));
 }
 static State snapshot(void) {
-    State r={.version=0x43413033,.level=volume,.show=show_fps|(fd_audio<<1)};
+    uint32_t dm = (doom_map >= 1 && doom_map <= 32) ? (uint32_t)(doom_map - 1) : 0u;
+    uint32_t ds = (doom_skill >= 1 && doom_skill <= 5) ? (uint32_t)(doom_skill - 1) : 1u;
+    uint32_t packed = (uint32_t)(show_fps & 1) | ((uint32_t)(fd_audio & 3) << 1) |
+                      (dm << 3) | (ds << 8);
+    State r={.version=0x43413034,.level=volume,.show=packed};
     memcpy(r.high,best,sizeof best);
     r.check=checksum(&r);
     return r;
@@ -35,7 +39,16 @@ void load_state(void){
         close(fd);
         if(n==(ssize_t)sizeof(State)) {
             State s; memcpy(&s,buf,sizeof s);
-            if(s.version==0x43413033 && s.check==checksum(&s) && s.level<=4 && s.show<=5) {
+            if(s.version==0x43413034 && s.check==checksum(&s) && s.level<=4) {
+                uint32_t fa = (s.show >> 1) & 3u;
+                uint32_t dm = ((s.show >> 3) & 31u) + 1u;
+                uint32_t ds = ((s.show >> 8) & 7u) + 1u;
+                if(fa <= 2u && dm >= 1u && dm <= 32u && ds >= 1u && ds <= 5u) {
+                    volume=s.level; show_fps=s.show&1; fd_audio=(int)fa;
+                    doom_map=(int)dm; doom_skill=(int)ds;
+                    memcpy(best,s.high,sizeof best);
+                } else storage_error=1;
+            } else if(s.version==0x43413033 && s.check==checksum(&s) && s.level<=4 && s.show<=5) {
                 volume=s.level; show_fps=s.show&1; fd_audio=s.show>>1;
                 memcpy(best,s.high,sizeof best);
             } else storage_error=1;
