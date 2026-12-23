@@ -7,6 +7,19 @@ typedef struct {
     unsigned queue[32], held[32], read, write;
     unsigned char down[44];
 } Input;
+typedef struct {
+    int fd, grabbed, use_cal, cal[7];
+    int min_x, max_x, min_y, max_y;
+    int down, raw_x, raw_y, has_x, has_y;
+    uint32_t last_tap_ms;
+} Touch;
+void touch_init(Touch *);
+void touch_open(Touch *);
+void touch_close(Touch *);
+void touch_map(const Touch *,int rx,int ry,int *lx,int *ly);
+int touch_parse(Touch *,const Key *,int,uint32_t now_ms,int *tx,int *ty);
+int touch_poll(Touch *,uint32_t now_ms,int *tx,int *ty);
+int touch_probe(void);
 void take_input(Input *,const Key *,int,unsigned *,unsigned *);
 // The phone's existing XML launcher may pass a request through a local socket.
 int phone_request(void);

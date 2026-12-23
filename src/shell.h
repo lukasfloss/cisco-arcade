@@ -38,6 +38,7 @@ extern uint32_t best[GAMES];
 void clip_game(int enabled);
 void init_arcade(unsigned seed);
 void update(unsigned pressed,unsigned held);
+void touch_tap(int tx,int ty);
 void render(void);
 void load_state(void);
 void save_state(void);

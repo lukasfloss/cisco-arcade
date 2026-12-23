@@ -95,6 +95,8 @@ static int launch_gbc(int audio, int gbc_idx) {
 }
 static int run(uint32_t *target,int keys,int audio,int guard) {
     Input in={0};
+    Touch ts;
+    touch_open(&ts);
     uint32_t next=millis(),sample=next;
     unsigned count=0,tick=0;
     init_arcade(next^(uint32_t)time(NULL));
@@ -116,17 +118,24 @@ static int run(uint32_t *target,int keys,int audio,int guard) {
         if(input(keys,&in,&p,&h)<0){rc=6;break;}
         enum Mode before=mode;
         update(p,h);
+        int tx=0,ty=0,tapped=0;
+        if(!leave && mode!=LOAD_GBC && mode!=LOAD_FD && touch_poll(&ts,now,&tx,&ty)) {
+            touch_tap(tx,ty);
+            tapped=1;
+        }
         if(mode==LOAD_GBC) {
             save_state();
             render();
             present(target);
             speaker_close();
+            touch_close(&ts);
             grab(keys,0);
             close(keys);
             gbc_result=launch_gbc(audio, is_gbc(chosen) ? chosen - GBC_FIRST : 0);
             if(stopped)break;
             keys=open_keys();
             if(keys<0){rc=4;break;}
+            touch_open(&ts);
             in=(Input){0};
             mode=gbc_result==0 ? LOBBY : GBC_ERROR;
             fps=count=tick=0;
@@ -139,12 +148,14 @@ static int run(uint32_t *target,int keys,int audio,int guard) {
             render();
             present(target);
             speaker_close();
+            touch_close(&ts);
             grab(keys,0);
             close(keys);
             fd_result=launch_freedoom(guard,fd_sound());
             if(stopped)break;
             keys=open_keys();
             if(keys<0){rc=4;break;}
+            touch_open(&ts);
             // Fresh input descriptor and empty queue: don't replay the key
             // that ended Freedoom. Discard elapsed game time and cached rows.
             in=(Input){0};
@@ -156,7 +167,7 @@ static int run(uint32_t *target,int keys,int audio,int guard) {
         }
         if(mode!=before && (mode==SUMMARY || mode==LOBBY))save_state();
         speaker_tick();
-        if(!(tick%2) || before!=mode || p) {
+        if(!(tick%2) || before!=mode || p || tapped) {
             render();
             present(target);
             count++;
@@ -167,6 +178,7 @@ static int run(uint32_t *target,int keys,int audio,int guard) {
             count=0; sample=now;
         }
     }
+    touch_close(&ts);
     speaker_close();
     save_state();
     return rc;
@@ -192,6 +204,7 @@ static int grab(int fd,int on) {
 int main(int argc,char **argv){
     signal(SIGPIPE,SIG_IGN);
     int audio=0;
+    if(argc==2 && !strcmp(argv[1],"--touch-info")) return touch_probe();
     if(argc==2 && !strcmp(argv[1],"--xml")){
         int rc=phone_request();
         if(rc<=0)return rc?2:0;

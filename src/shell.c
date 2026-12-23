@@ -134,6 +134,79 @@ void update(unsigned p,unsigned held) {
     }
 }
 
+void touch_tap(int tx,int ty) {
+    if(tx<0 || tx>=320 || ty<0 || ty>=240) return;
+    if(mode==LOBBY) {
+        int page=slot_of(chosen)/9;
+        for(int i=0;i<9;i++) {
+            int x=9+(i%3)*103, y=30+(i/3)*60;
+            if(tx>=x && tx<x+96 && ty>=y && ty<y+53) {
+                int slot=page*9+i;
+                if(slot<TILES) {
+                    chosen=tile_id(slot);
+                    start_key=0;
+                    play();
+                }
+                return;
+            }
+        }
+        if(ty>=205 && ty<=223) {
+            if(tx>=136 && tx<188) {
+                int np=(page+PAGES-1)%PAGES;
+                chosen=tile_id(np*9);
+                sound(420,45);
+            } else if(tx>=188 && tx<242) {
+                int np=(page+1)%PAGES;
+                chosen=tile_id(np*9);
+                sound(520,45);
+            } else if(tx>=242 && tx<=315) {
+                start_key=0;
+                play();
+            }
+            return;
+        }
+        if(ty>=224) {
+            if(tx>=90 && tx<180) { mode=OPTIONS; sound(500,45); }
+            else if(tx>=180 && tx<258) { show_fps=!show_fps; sound(480,40); }
+            else if(tx>=258) { leave=1; }
+        }
+    } else if(mode==OPTIONS) {
+        if(ty>=64 && ty<=89) {
+            if(tx>=156 && tx<272) {
+                int v=(tx-156)/29+1;
+                if(v<1) v=1;
+                if(v>4) v=4;
+                volume=(v==volume && v==1)?0:v;
+            } else if(tx>=272 || tx<156) {
+                volume=0;
+            }
+            sound(660,80);
+        } else if(ty>=90 && ty<=111) {
+            if(has_audio && volume) { fd_audio=(fd_audio+1)%3; sound(560,70); }
+        } else if(ty>=112 && ty<=134) {
+            show_fps=!show_fps; sound(520,50);
+        } else if(ty>=175) {
+            mode=LOBBY; sound(440,50);
+        }
+    } else if(mode==FD_ERROR || mode==GBC_ERROR) {
+        mode=LOBBY; sound(440,45);
+    } else if(mode==PAUSED) {
+        if(ty>=216 && tx<80) { mode=LOBBY; silence(); }
+        else if((tx>=42 && tx<=182 && ty>=96 && ty<=144) || (ty>=216 && tx>=80 && tx<164)) {
+            mode=PLAY; sound(520,40);
+        }
+    } else if(mode==SUMMARY) {
+        if(ty>=216 && tx<80) { mode=LOBBY; silence(); }
+        else if(tx>=222 && ty>=176 && ty<=214) { play(); }
+    } else if(mode==PLAY) {
+        if(ty>=216) {
+            if(tx<80) { mode=LOBBY; silence(); }
+            else if(tx<164) { mode=PAUSED; }
+            else if(tx<224) { show_fps=!show_fps; }
+        }
+    }
+}
+
 static void hint(int x,int y,const char *s,int key,int fg) {
     rect(x,y-3,12,13,key);
     label(x+3,y,s,1,fg);

@@ -139,13 +139,51 @@ static void audio_test(void){
     for(int i=0;i<160;i++)assert(!pcm[i]);
     puts("PASS 8 kHz, G.711, unaligned packet, volume, silence");
 }
+static void touch_test(void) {
+    Touch ts;
+    touch_init(&ts);
+    ts.min_x = 0; ts.max_x = 4095; ts.min_y = 0; ts.max_y = 4095;
+    int tx = -1, ty = -1;
+    // Simulate EV_ABS touch down + release at center (2048, 2048) -> ~(160, 120)
+    Key ev[] = {
+        {0,0,3,0,2048}, {0,0,3,1,2048}, {0,0,3,24,100}, {0,0,3,24,0}
+    };
+    assert(touch_parse(&ts, ev, 4, 500, &tx, &ty) == 1);
+    assert(tx >= 158 && tx <= 162 && ty >= 118 && ty <= 122);
+    // Debounce rejects rapid second tap within 140 ms
+    assert(touch_parse(&ts, ev, 4, 550, &tx, &ty) == 0);
+    // Accepted after 140 ms
+    assert(touch_parse(&ts, ev, 4, 700, &tx, &ty) == 1);
+    // Test menu taps: start Kabelwurm (page 1 tile 7 -> col 0, row 2 -> x=50, y=170)
+    init_arcade(77);
+    touch_tap(50, 170);
+    assert(mode == PLAY && chosen == 0);
+    // Tap pause bar, then resume, then menu bar
+    touch_tap(110, 226); assert(mode == PAUSED);
+    touch_tap(110, 110); assert(mode == PLAY);
+    touch_tap(30, 226);  assert(mode == LOBBY);
+    // Tap next page (right half of < SEITE 1/3 >) -> page 2
+    touch_tap(205, 212); assert(slot_of(chosen) == 9);
+    // Tap prev page -> back to page 1
+    touch_tap(155, 212); assert(slot_of(chosen) == 0);
+    // Tap Pokemon tile (page 1 tile 2 -> col 1, row 0 -> x=150, y=50)
+    touch_tap(150, 50); assert(mode == LOAD_GBC && chosen == GBC_FIRST);
+    mode = LOBBY;
+    // Tap options, change volume via bar, return
+    touch_tap(130, 230); assert(mode == OPTIONS);
+    touch_tap(250, 75);  assert(volume == 4);
+    touch_tap(160, 194); assert(mode == LOBBY);
+    // Tap exit
+    touch_tap(290, 230); assert(leave == 1);
+    puts("PASS touch driver, debounce, calibration mapping and menu/in-game hitboxes");
+}
 int main(void){
     init_arcade(42);
     assert(keymask(0x201)==K0 && keymask(0x206)==ACT && keymask(0x22b)==END);
     assert(keymask(0x221)==ACT && keymask(0x20b)==STAR && keymask(0x20c)==HASH);
     test_grid();test_logic();test_action();test_classics();test_homelab();
     puts("PASS game rules");
-    key_test();launcher();shortcut_test();persistence();audio_test();
+    key_test();launcher();touch_test();shortcut_test();persistence();audio_test();
     for(int g=0;g<GAMES;g++) {
         init_arcade(300+g); chosen=g; update(ACT,0);
         unsigned held=0;
