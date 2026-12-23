@@ -1,6 +1,10 @@
 #include "shell.h"
 
-const Game *const games[GAMES] = { &snake,&rally,&blocks,&mines,&merge,&tones,&bricks,&orbit };
+const Game *const games[GAMES] = {
+    &snake,&rally,&blocks,&mines,&merge,&tones,&bricks,&orbit,
+    &pacman,&frogger,&sokoban,&racer,&asteroids,&chess,&cables,&pktloss,&helpdesk,
+    &ray3d
+};
 enum Mode mode;
 int chosen, won, leave, fps, show_fps, volume=2, storage_error;
 int score, ticks, fd_audio, has_audio;
@@ -53,23 +57,51 @@ void update(unsigned p,unsigned held) {
         if(p&STAR) leave=1;
         else if(p&HASH) mode=OPTIONS;
         else if(p&DIGIT) {
-            for(int i=0;i<TILES;i++) {
+            int page=slot_of(chosen)/9;
+            for(int i=0;i<9;i++) {
                 if(p&(2u<<i)) {
-                    chosen=tile_id(i);
-                    start_key=p&0x3feu;
-                    play();
+                    int target=page*9+i;
+                    if(target<TILES) {
+                        chosen=tile_id(target);
+                        start_key=p&0x3feu;
+                        play();
+                    }
                     break;
                 }
             }
         } else if(p&ACT) { start_key=ACT; play(); }
         else {
-            int pos=slot_of(chosen), col=pos%3, row=pos/3;
-            if(p&LEFT) col=(col+2)%3;
-            else if(p&RIGHT) col=(col+1)%3;
-            else if(p&UP) row=(row+2)%3;
-            else if(p&DOWN) row=(row+1)%3;
-            if(pos!=row*3+col) sound(350+(row*3+col)*66,50);
-            chosen=tile_id(row*3+col);
+            int pos=slot_of(chosen), page=pos/9, local=pos%9, col=local%3, row=local/3;
+            int next=pos;
+            if(p&LEFT) {
+                if(col>0) next=pos-1;
+                else {
+                    int np=(page+PAGES-1)%PAGES;
+                    next=np*9+row*3+2;
+                    if(next>=TILES) next=TILES-1;
+                }
+            } else if(p&RIGHT) {
+                if(col<2 && pos+1<TILES) next=pos+1;
+                else {
+                    int np=(page+1)%PAGES;
+                    next=np*9+row*3;
+                    if(next>=TILES) next=np*9;
+                }
+            } else if(p&UP) {
+                int count=TILES-page*9; if(count>9) count=9;
+                int rows=(count+2)/3;
+                int nr=(row+rows-1)%rows;
+                next=page*9+nr*3+col;
+                if(next>=page*9+count) next=page*9+count-1;
+            } else if(p&DOWN) {
+                int count=TILES-page*9; if(count>9) count=9;
+                int rows=(count+2)/3;
+                int nr=(row+1)%rows;
+                next=page*9+nr*3+col;
+                if(next>=page*9+count) next=page*9+count-1;
+            }
+            if(pos!=next) sound(350+(next%9)*66,50);
+            chosen=tile_id(next);
         }
     } else if(mode==FD_ERROR || mode==LOAD_FD) {
         if(p&(STAR|ACT)) mode=LOBBY;

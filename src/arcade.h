@@ -8,7 +8,7 @@
 
 // 320 x 240 logical pixels. The shell draws the top, sidebar and bottom.
 // Game draws only in [8,216) x [28,212), receives 50 ticks/s while playing.
-enum { X=8, Y=28, W=208, H=184, HZ=50, GAMES=8 };
+enum { X=8, Y=28, W=208, H=184, HZ=50, GAMES=18 };
 enum { UP=1<<2, DOWN=1<<8, LEFT=1<<4, RIGHT=1<<6, ACT=1<<5,
        ALT=1<<7, AUX=1<<9, K1=1<<1, K3=1<<3, K0=1, STAR=1<<10, HASH=1<<11, END=1<<12 };
 enum { NIGHT=0x080f20, INK=0x101d34, PANEL=0x192b48, GRID=0x263954,
@@ -24,6 +24,8 @@ typedef struct {
     void (*draw)(void);
 } Game;
 extern const Game snake, rally, blocks, mines, merge, tones, bricks, orbit;
+extern const Game pacman, frogger, sokoban, racer, asteroids;
+extern const Game chess, cables, pktloss, helpdesk, ray3d;
 extern const Game *const games[GAMES];
 extern int score, ticks; // reset by shell, game owns nonnegative score
 extern uint32_t canvas[240][320];
@@ -43,5 +45,7 @@ void finish(int won); // return immediately from step afterwards
 void test_grid(void);
 void test_action(void);
 void test_logic(void);
+void test_classics(void);
+void test_homelab(void);
 #endif
 #endif

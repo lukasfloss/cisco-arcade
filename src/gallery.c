@@ -75,7 +75,7 @@ static void art(int id,int x,int y,int c,unsigned tick) {
         disk(x-1-bob,y+7-bob,3,WHITE);
         rect(x-13+bob,y+13,26,4,MINT);
         break;
-    default:
+    case 7:
         for(int i=0;i<=12;i++) {
             rect(x-i,y+2*i-13,2*i+1,2,i<8?WHITE:c);
             if(i>=8) rect(x-i+3,y+2*i-13,2*i-5,2,NIGHT);
@@ -85,13 +85,79 @@ static void art(int id,int x,int y,int c,unsigned tick) {
         for(int i=-1;i<=1;i+=2) {
             rect(x+18*i,y-12+bob,2,9,PINK); rect(x+24*i,y-2+bob,2,6,BLUE);
         }
+        break;
+    case 8: // Mampfer (Pac-Man)
+        disk(x-12,y,10,GOLD);
+        for(int i=0;i<9;i++) rect(x-12+i,y-(i+bob)/2,3,i+bob+1,0x102544);
+        disk(x+6,y,2,WHITE); disk(x+15,y,2,WHITE);
+        disk(x+24,y-2+bob,6,RED); rect(x+18,y-2+bob,13,8,RED);
+        pixel(x+21,y-3+bob,WHITE); pixel(x+26,y-3+bob,WHITE);
+        break;
+    case 9: // Fluss-Sprint (Frogger)
+        rect(x-30,y-14,60,11,0x164270); rect(x-22+bob*2,y-12,24,7,ORANGE);
+        rect(x-30,y+2,60,11,0x252d3c); rect(x+2-bob*2,y+4,16,7,RED);
+        disk(x-10,y+13-bob,4,LIME); pixel(x-12,y+11-bob,WHITE); pixel(x-8,y+11-bob,WHITE);
+        break;
+    case 10: // Lagermeister (Sokoban)
+        block(x-18,y-6,ORANGE); block(x-4+bob,y-6,GOLD);
+        frame(x+14,y-6,10,10,MINT); disk(x+19,y-1,2,MINT);
+        disk(x-25,y-1,4,CYAN);
+        break;
+    case 11: // Turbo-Spur (OutRun Racer)
+        for(int i=0;i<16;i++) rect(x-6-i*2,y-10+i*2,12+i*4,2,i%2?0x2d3a4e:0x36455d);
+        rect(x-1,y-8+bob,2,18,GOLD);
+        rect(x-8+bob,y+5,16,8,RED); rect(x-5+bob,y+2,10,4,CYAN);
+        break;
+    case 12: // Raumfels (Asteroids)
+        line(x-16,y-6,x-4,y,WHITE); line(x-4,y,x-16,y+6,WHITE); line(x-16,y-6,x-13,y,CYAN);
+        disk(x+12,y-4+bob,9,DIM); disk(x+10,y-6+bob,3,INK);
+        disk(x+22,y+8-bob,5,ORANGE);
+        break;
+    case 13: // Mini-Schach
+        for(int i=0;i<4;i++) for(int j=0;j<3;j++)
+            rect(x-24+i*12,y-14+j*10,12,10,(i+j)%2?0x263954:0x435d80);
+        disk(x-12,y-8,4,WHITE); rect(x-16,y-4,9,10,WHITE);
+        disk(x+12,y-6+bob,4,GOLD); rect(x+8,y-2+bob,9,10,GOLD);
+        break;
+    case 14: // Cable Chaos
+        rect(x-22,y-2,44,4,CYAN); rect(x-2,y-14,4,28,MINT);
+        disk(x,y,5+bob/2,GOLD);
+        rect(x-26,y-6,8,12,BLUE); rect(x+18,y-6,8,12,MINT);
+        break;
+    case 15: // Packet Loss
+        frame(x-26,y-13,52,26,GRID);
+        rect(x-8,y-12,4,16,RED); rect(x+8,y-4,4,16,RED);
+        rect(x-20+bob*3,y-3,8,6,CYAN); disk(x+20,y,4,MINT);
+        break;
+    case 16: // Helpdesk Panic
+        for(int i=0;i<3;i++) {
+            int col=(i==(int)((tick/14)%3))?RED:PANEL;
+            rect(x-24+i*18,y-10,14,20,col);
+            rect(x-21+i*18,y-7,8,3,WHITE);
+            rect(x-21+i*18,y+2,8,2,MINT);
+        }
+        break;
+    default: // Serverraum 3D (Raycaster)
+        rect(x-30,y-16,60,16,0x182438); rect(x-30,y,60,16,0x252d3c);
+        for(int i=0;i<6;i++) {
+            int w=4, h=26-i*3;
+            rect(x-28+i*4,y-h/2,w-1,h,i%2?BLUE:CYAN);
+            rect(x+24-i*4,y-h/2,w-1,h,i%2?ORANGE:RED);
+        }
+        rect(x-5,y-6,10,12,MINT);
+        break;
     }
 }
 
 // Numbering and focus follow the physical 3 x 3 keypad.
-static void tile(int slot,unsigned timer) {
+static void tile(int local,int slot,unsigned timer) {
+    int x=9+local%3*103, y=30+local/3*60;
+    if(slot>=TILES) {
+        rect(x,y,96,53,0x0b1426);
+        frame(x,y,96,53,0x1c2b42);
+        return;
+    }
     int id=tile_id(slot), selected=chosen==id;
-    int x=9+slot%3*103, y=30+slot/3*60;
     const Game *g=id==FREEDOOM?NULL:games[id];
     int accent=g?g->color:ORANGE;
     const char *name=g?g->name:"FREEDOOM";
@@ -105,8 +171,11 @@ static void tile(int slot,unsigned timer) {
     }
     if(!g)skyline(x+1,y+1,t);
     else {
-        static const int tones[GAMES]={0x0d3535,0x102e4c,0x382048,0x35263c,
-                                       0x363049,0x22245a,0x312138,0x211c49};
+        static const int tones[GAMES]={
+            0x0d3535,0x102e4c,0x382048,0x35263c,0x363049,0x22245a,0x312138,0x211c49,
+            0x102544,0x10332b,0x36271d,0x2c1b30,0x141d35,0x252b3d,0x0f2f38,0x2b1b2b,0x342126,
+            0x15253a
+        };
         int bg=tones[id];
         rect(x+1,y+1,94,37,bg);
         for(int i=1;i<94;i+=5)
@@ -116,7 +185,7 @@ static void tile(int slot,unsigned timer) {
     rect(x+1,y+38,94,14,selected?accent:INK);
     frame(x,y,96,53,edge);
     rect(x+3,y+3,13,13,NIGHT);
-    char digit[2]={(char)('1'+slot),0};
+    char digit[2]={(char)('1'+local),0};
     label(x+7,y+6,digit,1,selected?WHITE:accent);
     center(x+48,y+42,name,1,selected?NIGHT:WHITE);
     if(selected){
@@ -133,13 +202,15 @@ void gallery(unsigned timer) {
     disk(28,15,2,PINK); disk(33,12,2,GOLD);
     label(47,8,"CISCO",2,WHITE); label(115,8,"ARCADE",2,CYAN);
     for(int i=0;i<4;i++) rect(193+i*4,18-i*3,3,4+i*3,has_audio && volume>i?MINT:GRID);
-    for(int i=0;i<TILES;i++)tile(i,timer);
-    char buf[32];
+    int page=slot_of(chosen)/9;
+    for(int i=0;i<9;i++)tile(i,page*9+i,timer);
+    char buf[32], pbuf[32];
     int c=chosen==FREEDOOM?ORANGE:games[chosen]->color;
     if(chosen==FREEDOOM)snprintf(buf,sizeof buf,"%s",fd_audio_text());
     else snprintf(buf,sizeof buf,"REKORD  %u",best[chosen]);
     label(9,212,storage_error?"SPEICHERFEHLER":buf,1,storage_error?RED:c);
-    label(167,212,"PFEILE + OK",1,DIM);
+    snprintf(pbuf,sizeof pbuf,"< SEITE %d/%d >",page+1,PAGES);
+    label(147,212,pbuf,1,WHITE);
     rect(245,209,66,13,c);
     center(278,212,"STARTEN",1,NIGHT);
     rect(9,224,302,1,GRID);

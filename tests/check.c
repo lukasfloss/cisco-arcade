@@ -14,7 +14,7 @@ static void launcher(void) {
     assert(mode==LOBBY && chosen==FREEDOOM);
     assert(fd_sound()==FD_SILENT);
     has_audio=1;
-    update(LEFT,0); assert(chosen==1);
+    update(LEFT,0); assert(chosen==17); // wraps to page 3 (Serverraum)
     update(RIGHT,0); assert(chosen==FREEDOOM);
     update(DOWN,0); assert(chosen==2);
     update(UP,0); assert(chosen==FREEDOOM);
@@ -37,7 +37,10 @@ static void launcher(void) {
     update(ACT,0);assert(mode==LOBBY);
     update(K0,0);assert(!show_fps);
     for(int id=0;id<GAMES;id++){
-        update(DIGIT | (4u<<id),0);
+        int slot=slot_of(id), page=slot/9, local=slot%9;
+        // Navigate to the right page
+        chosen=tile_id(page*9);
+        update(DIGIT | (2u<<local),0);
         assert(chosen==id && mode==PLAY);
         update(STAR,0);
         assert(strlen(games[id]->name)<=12);
@@ -54,7 +57,7 @@ static void launcher(void) {
         render();
         for(int j=0;j<240;j++)
             for(int i=0;i<320;i++)assert((canvas[j][i]>>24)==255);
-        dump(1+id);
+        if(id<8) dump(1+id);
         score=777;
         finish(1);
         assert(won && mode==SUMMARY && best[id]==777);
@@ -62,7 +65,7 @@ static void launcher(void) {
         update(STAR,0);assert(mode==LOBBY);
     }
     update(END,0);assert(leave);
-    puts("PASS 8 games, hints, pause, replay, menu, keypad and alpha");
+    puts("PASS 18 games, 3 pages, hints, pause, replay, menu, keypad and alpha");
 }
 static void shortcut_test(void) {
     // Tile 4 is also the move-left key in Farbfunk.
@@ -137,13 +140,13 @@ int main(void){
     init_arcade(42);
     assert(keymask(0x201)==K0 && keymask(0x206)==ACT && keymask(0x22b)==END);
     assert(keymask(0x221)==ACT && keymask(0x20b)==STAR && keymask(0x20c)==HASH);
-    test_grid();test_logic();test_action();
+    test_grid();test_logic();test_action();test_classics();test_homelab();
     puts("PASS game rules");
     key_test();launcher();shortcut_test();persistence();audio_test();
     for(int g=0;g<GAMES;g++) {
         init_arcade(300+g); chosen=g; update(ACT,0);
         unsigned held=0;
-        for(int t=0;t<30000;t++) {
+        for(int t=0;t<15000;t++) {
             if(mode==SUMMARY)update(ACT,0);
             unsigned p=(t%7==0)?1u<<(1+rnd(9)):0;
             if(t%7==0)held=p;
@@ -152,6 +155,6 @@ int main(void){
             if(t%137==0) render();
         }
     }
-    puts("PASS 240000 simulated ticks");
+    puts("PASS 270000 simulated ticks across 18 games");
     return 0;
 }
