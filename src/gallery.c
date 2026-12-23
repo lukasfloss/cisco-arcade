@@ -173,7 +173,7 @@ static void tile(int local,int slot,unsigned timer) {
     if(id==FREEDOOM)skyline(x+1,y+1,t);
     else if(gt) {
         int gi=id-GBC_FIRST, bob=(int)(t/10%4); if(bob==3)bob=1;
-        static const int gbg[GBC_COUNT]={0x0e2a45,0x3a1822,0x362a14,0x23173c};
+        static const int gbg[GBC_COUNT]={0x0e2a45,0x3a1822,0x362a14,0x23173c,0x103032};
         rect(x+1,y+1,94,37,gbg[gi]);
         int cx=x+48, cy=y+19;
         if(gi==0) { // Pokemon: Pokeball + crystal sparkle
@@ -200,13 +200,20 @@ static void tile(int local,int slot,unsigned timer) {
                 disk(mx,my,8,GOLD); disk(mx,my,6,ORANGE);
                 rect(mx-1,my-4,3,8,GOLD);
             }
-        } else { // Pinball 3D: Table, bumpers, flippers, silver ball
+        } else if(gi==3) { // Pinball 3D: Table, bumpers, flippers, silver ball
             frame(cx-26,cy-14,52,28,LILAC);
             disk(cx-12,cy-6,5,PINK); disk(cx+12,cy-6,5,CYAN);
             disk(cx,cy-1+bob,4,GOLD);
             disk(cx-4+bob*3,cy+5-bob,3,WHITE);
             line(cx-18,cy+9,cx-4,cy+12,MINT);
             line(cx+18,cy+9,cx+4,cy+12,MINT);
+        } else { // Tetris DX: Colorful falling tetrominoes
+            // L-piece bottom left (orange)
+            block(cx-26,cy+5,ORANGE); block(cx-16,cy+5,ORANGE); block(cx-6,cy+5,ORANGE); block(cx-26,cy-5,ORANGE);
+            // I-bar bottom right (cyan)
+            block(cx+6,cy+5,CYAN); block(cx+16,cy+5,CYAN);
+            // Falling T-piece center (pink/lilac)
+            block(cx-6,cy-15+bob,PINK); block(cx+4,cy-15+bob,PINK); block(cx+14,cy-15+bob,PINK); block(cx+4,cy-5+bob,PINK);
         }
     }
     else {

@@ -4,7 +4,7 @@
 enum Mode { LOBBY, PLAY, PAUSED, SUMMARY, OPTIONS, LOAD_FD, FD_ERROR, LOAD_GBC, GBC_ERROR };
 // Native IDs (including the high score slots) stay stable. Freedoom occupies
 // slot 0 and GBC ROMs occupy the trailing slots; neither indexes games[] or best[].
-enum { GBC_COUNT=4, FREEDOOM=GAMES, GBC_FIRST=GAMES+1, TILES=GAMES+1+GBC_COUNT,
+enum { GBC_COUNT=5, FREEDOOM=GAMES, GBC_FIRST=GAMES+1, TILES=GAMES+1+GBC_COUNT,
        PAGES=(TILES+8)/9, DIGIT=1<<13 };
 typedef struct {
     const char *name;

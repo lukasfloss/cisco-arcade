@@ -10,6 +10,7 @@ const GbcTitle gbc_titles[GBC_COUNT] = {
     { "MARIO DX",     "mario_dx.gbc.xz", "mario_dx", "DELUXE / GBC + .SAV",   RED },
     { "MARIO LAND 2", "mario_2.gb.xz",   "mario_2",  "6 COINS / GB + .SAV",   GOLD },
     { "PINBALL 3D",   "pinball.gbc.xz",  "pinball",  "THRILLRIDE / GBC",      LILAC },
+    { "TETRIS DX",    "tetris.gbc.xz",   "tetris",   "TETRIS DX / GBC + .SAV",MINT },
 };
 enum Mode mode;
 int chosen, won, leave, fps, show_fps, volume=2, storage_error;
