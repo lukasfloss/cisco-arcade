@@ -7,7 +7,7 @@ const Game *const games[GAMES] = {
 };
 enum Mode mode;
 int chosen, won, leave, fps, show_fps, volume=2, storage_error;
-int score, ticks, fd_audio, has_audio;
+int score, ticks, fd_audio, has_audio, gbc_result;
 enum FdResult fd_result;
 const char *fd_audio_text(void) {
     static const char *const names[]={"MUSIK + FX","NUR EFFEKTE","OHNE TON"};
@@ -36,13 +36,14 @@ void statline(const char *caption,int n) {
 }
 void finish(int success) {
     won=success; mode=SUMMARY;
-    record=chosen!=FREEDOOM && (unsigned)score>best[chosen];
+    record=chosen<GAMES && (unsigned)score>best[chosen];
     if(record) best[chosen]=score;
     sound(success?990:160,230);
 }
 static void play(void) {
     silence();
     if(chosen==FREEDOOM) { mode=LOAD_FD; return; }
+    if(chosen==GBC) { mode=LOAD_GBC; return; }
     mode=PLAY; ticks=score=record=won=0;
     statline("STUFE",1);
     games[chosen]->start();
@@ -103,7 +104,7 @@ void update(unsigned p,unsigned held) {
             if(pos!=next) sound(350+(next%9)*66,50);
             chosen=tile_id(next);
         }
-    } else if(mode==FD_ERROR || mode==LOAD_FD) {
+    } else if(mode==FD_ERROR || mode==LOAD_FD || mode==GBC_ERROR || mode==LOAD_GBC) {
         if(p&(STAR|ACT)) mode=LOBBY;
     } else if(mode==OPTIONS) {
         if(p&(STAR|HASH|ACT)) mode=LOBBY;
@@ -199,6 +200,21 @@ static void options(void) {
 static void external(void) {
     rect(0,0,320,240,NIGHT);
     rect(31,40,258,160,INK);
+    if(mode==LOAD_GBC || mode==GBC_ERROR) {
+        frame(31,40,258,160,mode==LOAD_GBC?LILAC:RED);
+        center(160,64,"GAME BOY COLOR",2,LILAC);
+        if(mode==LOAD_GBC) {
+            center(160,114,"WIRD GELADEN...",1,GOLD);
+            center(160,142,"5=A  7=B  9=START  3=TURBO",1,WHITE);
+            center(160,168,"* ODER ROT SPEICHERT + ZURUECK",1,DIM);
+        } else {
+            const char *why=gbc_result==10?"KEIN ROM IN /MNT/FLASH2/GB":
+                            gbc_result==127?"EMULATOR NICHT INSTALLIERT":"START FEHLGESCHLAGEN";
+            center(160,118,why,1,ORANGE);
+            center(160,164,"OK  ZUR SPIELEAUSWAHL",1,WHITE);
+        }
+        return;
+    }
     frame(31,40,258,160,mode==LOAD_FD?ORANGE:RED);
     skyline(113,54,clock_ui);
     center(160,101,"FREEDOOM",2,WHITE);
@@ -216,9 +232,9 @@ static void external(void) {
 void render(void) {
     if(mode==LOBBY) gallery(clock_ui);
     else if(mode==OPTIONS) options();
-    else if(mode==LOAD_FD || mode==FD_ERROR) external();
+    else if(mode==LOAD_FD || mode==FD_ERROR || mode==LOAD_GBC || mode==GBC_ERROR) external();
     else in_game();
-    if(show_fps && mode!=LOAD_FD) {
+    if(show_fps && mode!=LOAD_FD && mode!=LOAD_GBC) {
         char buf[20];
         if(fps>0) snprintf(buf,sizeof buf,"%d FPS",fps);
         else snprintf(buf,sizeof buf,"-- FPS");

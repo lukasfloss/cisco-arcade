@@ -59,6 +59,27 @@ static int open_keys(void) {
     if(fd>=0 && grab(fd,1)<0){ close(fd); return -1; }
     return fd;
 }
+static int launch_gbc(int audio) {
+    const char *env_bin = getenv("GBC_BIN");
+    const char *bin = (env_bin && *env_bin) ? env_bin : "/mnt/flash2/gb/gbc";
+    if (access(bin, X_OK) != 0) return 127;
+    char vol_arg[24];
+    snprintf(vol_arg, sizeof vol_arg, "--vol=%d", (audio && volume > 0) ? volume : 0);
+    pid_t p = fork();
+    if (p < 0) return 1;
+    if (p == 0) {
+        char *args[4] = { (char *)bin, vol_arg, show_fps ? NULL : "--nofps", NULL };
+        execv(bin, args);
+        _exit(127);
+    }
+    int st = 0;
+    for (;;) {
+        if (stopped) kill(p, SIGTERM);
+        pid_t r = waitpid(p, &st, 0);
+        if (r == p) return WIFEXITED(st) ? WEXITSTATUS(st) : 1;
+        if (r < 0 && errno != EINTR) return 1;
+    }
+}
 static int run(uint32_t *target,int keys,int audio,int guard) {
     Input in={0};
     uint32_t next=millis(),sample=next;
@@ -82,6 +103,24 @@ static int run(uint32_t *target,int keys,int audio,int guard) {
         if(input(keys,&in,&p,&h)<0){rc=6;break;}
         enum Mode before=mode;
         update(p,h);
+        if(mode==LOAD_GBC) {
+            save_state();
+            render();
+            present(target);
+            speaker_close();
+            grab(keys,0);
+            close(keys);
+            gbc_result=launch_gbc(audio);
+            if(stopped)break;
+            keys=open_keys();
+            if(keys<0){rc=4;break;}
+            in=(Input){0};
+            mode=gbc_result==0 ? LOBBY : GBC_ERROR;
+            fps=count=tick=0;
+            next=sample=millis();
+            if(audio)speaker_start();
+            continue;
+        }
         if(mode==LOAD_FD) {
             save_state();
             render();

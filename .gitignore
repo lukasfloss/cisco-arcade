@@ -4,6 +4,10 @@ dist/
 *.log
 *.tmp
 *.sav
+*.rtc
+*.gb
+*.gbc
+*.gbc.gz
 *.ppm
 __pycache__/
 .env*

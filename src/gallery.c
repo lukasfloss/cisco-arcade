@@ -158,9 +158,9 @@ static void tile(int local,int slot,unsigned timer) {
         return;
     }
     int id=tile_id(slot), selected=chosen==id;
-    const Game *g=id==FREEDOOM?NULL:games[id];
-    int accent=g?g->color:ORANGE;
-    const char *name=g?g->name:"FREEDOOM";
+    const Game *g=(id==FREEDOOM || id==GBC)?NULL:games[id];
+    int accent=g?g->color:(id==GBC?LILAC:ORANGE);
+    const char *name=g?g->name:(id==GBC?"GAME BOY":"FREEDOOM");
     unsigned t=selected?timer:0;
     int edge=selected?accent:0x344961;
     rect(x,y+3,96,53,0x040a18);
@@ -169,7 +169,20 @@ static void tile(int local,int slot,unsigned timer) {
         frame(x-2,y-2,100,57,accent);
         frame(x-1,y-1,98,55,accent);
     }
-    if(!g)skyline(x+1,y+1,t);
+    if(id==FREEDOOM)skyline(x+1,y+1,t);
+    else if(id==GBC) {
+        int bob=(int)(t/12%2);
+        rect(x+1,y+1,94,37,0x1d1638);
+        // Classic Game Boy Color handheld silhouette
+        rect(x+32,y+3,32,33,LILAC);
+        frame(x+32,y+3,32,33,WHITE);
+        rect(x+35,y+6,26,15,NIGHT);
+        rect(x+37,y+8,22,11,CYAN);
+        disk(x+44+bob*2,y+13,3,GOLD);
+        disk(x+53,y+13,2,RED);
+        rect(x+36,y+25,8,3,NIGHT); rect(x+39,y+22,2,9,NIGHT);
+        disk(x+56,y+25,2,PINK); disk(x+51,y+28,2,MINT);
+    }
     else {
         static const int tones[GAMES]={
             0x0d3535,0x102e4c,0x382048,0x35263c,0x363049,0x22245a,0x312138,0x211c49,
@@ -205,8 +218,9 @@ void gallery(unsigned timer) {
     int page=slot_of(chosen)/9;
     for(int i=0;i<9;i++)tile(i,page*9+i,timer);
     char buf[32], pbuf[32];
-    int c=chosen==FREEDOOM?ORANGE:games[chosen]->color;
+    int c=chosen==FREEDOOM?ORANGE:(chosen==GBC?LILAC:games[chosen]->color);
     if(chosen==FREEDOOM)snprintf(buf,sizeof buf,"%s",fd_audio_text());
+    else if(chosen==GBC)snprintf(buf,sizeof buf,"GBC FARBE + .SAV");
     else snprintf(buf,sizeof buf,"REKORD  %u",best[chosen]);
     label(9,212,storage_error?"SPEICHERFEHLER":buf,1,storage_error?RED:c);
     snprintf(pbuf,sizeof pbuf,"< SEITE %d/%d >",page+1,PAGES);
