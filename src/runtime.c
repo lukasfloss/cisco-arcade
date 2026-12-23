@@ -17,7 +17,7 @@
 #define KEYS "/dev/input/keypad0"
 #endif
 
-static uint32_t original[480][640],previous[240][320];
+static uint32_t original[480][640];
 static volatile sig_atomic_t stopped,child;
 static void stop(int n){
     (void)n;
@@ -31,20 +31,16 @@ static uint32_t millis(void) {
     clock_gettime(CLOCK_MONOTONIC,&t);
     return (uint32_t)t.tv_sec*1000u+(uint32_t)t.tv_nsec/1000000;
 }
-static void present(uint32_t *target,int refresh){
-    // Only copy changed spans. Refresh periodically if the phone UI repaints.
+static void present(uint32_t *target){
+    // Always repaint the full framebuffer so background phone UI updates
+    // (clock/applications menu) are overwritten within one frame (~40 ms).
     for(int y=0;y<240;y++){
-        int left=0, right=320;
-        if(!refresh) {
-            while(left<320 && canvas[y][left]==previous[y][left])left++;
-            if(left==320)continue;
-            while(right>left && canvas[y][right-1]==previous[y][right-1])right--;
-        }
-        uint32_t *dst=target+y*1280;
-        for(int x=left;x<right;x++) {
-            uint32_t c=canvas[y][x];
-            dst[x*2]=dst[x*2+1]=dst[640+x*2]=dst[641+x*2]=c;
-            previous[y][x]=c;
+        const uint32_t *src=canvas[y];
+        uint32_t *row0=target+y*1280;
+        uint32_t *row1=row0+640;
+        for(int x=0;x<320;x++) {
+            uint32_t c=src[x];
+            row0[x*2]=row0[x*2+1]=row1[x*2]=row1[x*2+1]=c;
         }
     }
 }
@@ -89,7 +85,7 @@ static int run(uint32_t *target,int keys,int audio,int guard) {
         if(mode==LOAD_FD) {
             save_state();
             render();
-            present(target,1);
+            present(target);
             speaker_close();
             grab(keys,0);
             close(keys);
@@ -110,7 +106,7 @@ static int run(uint32_t *target,int keys,int audio,int guard) {
         speaker_tick();
         if(!(tick%2) || before!=mode || p) {
             render();
-            present(target,tick%(HZ*2)==0);
+            present(target);
             count++;
         }
         tick++;
