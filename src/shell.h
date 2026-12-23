@@ -21,13 +21,13 @@ extern enum FdResult fd_result;
 static inline int is_gbc(int id){ return id>=GBC_FIRST && id<GBC_FIRST+GBC_COUNT; }
 static inline int tile_id(int slot){
     if(slot==0) return FREEDOOM;
-    if(slot>=GAMES+1) return GBC_FIRST+(slot-(GAMES+1));
-    return slot-1;
+    if(slot<=GBC_COUNT) return GBC_FIRST+(slot-1);
+    return slot-(1+GBC_COUNT);
 }
 static inline int slot_of(int id){
     if(id==FREEDOOM) return 0;
-    if(is_gbc(id)) return GAMES+1+(id-GBC_FIRST);
-    return id+1;
+    if(is_gbc(id)) return 1+(id-GBC_FIRST);
+    return id+1+GBC_COUNT;
 }
 static inline int fd_sound(void){ return has_audio && volume ? fd_audio : FD_SILENT; }
 const char *fd_audio_text(void);

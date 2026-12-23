@@ -172,7 +172,7 @@ def check(root, case):
                     reply(conn, b"<unexpected/>")
 
             wait_for(lambda: stripe(fb, 31, 40, 258, 0xff586c) and locked(keys), "Fehlerdialog")
-            press(keys, 0x20b, 0x203)
+            press(keys, 0x20b, 0x208)
             wait_for(lambda: stripe(fb, 8, 6, 3, 0x51f9bb), "Kabelwurm")
             press(keys, 0x22b)
             assert app.wait(4) == 0

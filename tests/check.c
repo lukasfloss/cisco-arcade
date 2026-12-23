@@ -14,11 +14,11 @@ static void launcher(void) {
     assert(mode==LOBBY && chosen==FREEDOOM);
     assert(fd_sound()==FD_SILENT);
     has_audio=1;
-    update(LEFT,0); assert(chosen==GBC_FIRST+1); // wraps to page 3 row 0 col 2 (MARIO DX)
+    update(LEFT,0); assert(chosen==14); // wraps to page 3 row 0 col 2 (Cable Chaos)
     update(RIGHT,0); assert(chosen==FREEDOOM);
-    update(DOWN,0); assert(chosen==2);
+    update(DOWN,0); assert(chosen==GBC_FIRST+2); // Mario Land 2 (slot 3)
     update(UP,0); assert(chosen==FREEDOOM);
-    update(UP,0); assert(chosen==5);
+    update(UP,0); assert(chosen==0); // Kabelwurm (slot 6)
     update(DOWN,0); assert(chosen==FREEDOOM);
     render();dump(0);
     update(ACT,0);assert(mode==LOAD_FD && fd_sound()==FD_MUSIC);
@@ -68,12 +68,15 @@ static void launcher(void) {
     puts("PASS 18 games, 3 pages, hints, pause, replay, menu, keypad and alpha");
 }
 static void shortcut_test(void) {
-    // Tile 4 is also the move-left key in Farbfunk.
+    // Tile 9 on page 1 is Farbfunk; press digit 9 (0x20a -> AUX) held, or navigate to page 1 slot 8
+    // Test held shortcut suppression with page 2 slot 1 (Minenfeld) or page 1 slot 7 (Kabelwurm, key 7=ALT)
+    // Better: page 1 slot 9 is Farbfunk (id=2, key=AUX=1<<9); test holding LEFT on page 2 slot 4 (id=6, Prisma)!
     static uint32_t reference[240][320];
     for(int hold=0;hold<2;hold++){
         init_arcade(465);
-        update(DIGIT|LEFT,LEFT);
-        assert(chosen==2 && mode==PLAY);
+        chosen=tile_id(9); // Page 2, slot 0
+        update(DIGIT|LEFT,LEFT); // Page 2, tile 4 -> id=6 (Prisma, uses LEFT)
+        assert(chosen==6 && mode==PLAY);
         for(int i=0;i<15;i++) update(0,hold?LEFT:0);
         render();
         if(!hold) memcpy(reference,canvas,sizeof canvas);

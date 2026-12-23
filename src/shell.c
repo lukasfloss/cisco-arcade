@@ -195,7 +195,7 @@ static void options(void) {
     label(36,74,"4  6   LAUTSTAERKE",1,CYAN);
     for(int j=0;j<4;j++) rect(160+j*29,70,25,14,j<volume?MINT:GRID);
     if(!volume) label(268,74,"AUS",1,WHITE);
-    label(36,96,"2  8   FREEDOOM",1,CYAN);
+    label(36,96,"2  8   DOOM",1,CYAN);
     label(160,96,fd_audio_text(),1,has_audio && volume ? WHITE : DIM);
     label(36,117,"0      FPS ANZEIGE",1,CYAN);
     label(160,117,show_fps?"EIN":"AUS",1,WHITE);
@@ -225,7 +225,7 @@ static void external(void) {
     }
     frame(31,40,258,160,mode==LOAD_FD?ORANGE:RED);
     skyline(113,54,clock_ui);
-    center(160,101,"FREEDOOM",2,WHITE);
+    center(160,101,"DOOM",2,WHITE);
     if(mode==LOAD_FD) {
         center(160,133,fd_audio_text(),1,GOLD);
         center(160,152,"WIRD GELADEN / CA. 25 SEK.",1,WHITE);

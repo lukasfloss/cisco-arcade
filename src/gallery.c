@@ -161,7 +161,7 @@ static void tile(int local,int slot,unsigned timer) {
     const Game *g=(id==FREEDOOM || is_gbc(id))?NULL:games[id];
     const GbcTitle *gt=is_gbc(id)?&gbc_titles[id-GBC_FIRST]:NULL;
     int accent=g?g->color:(gt?gt->color:ORANGE);
-    const char *name=g?g->name:(gt?gt->name:"FREEDOOM");
+    const char *name=g?g->name:(gt?gt->name:"DOOM");
     unsigned t=selected?timer:0;
     int edge=selected?accent:0x344961;
     rect(x,y+3,96,53,0x040a18);

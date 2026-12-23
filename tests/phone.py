@@ -66,9 +66,12 @@ def session_check():
         wait_for(lambda: (root / "arcade.sav").exists())
         data = (root / "arcade.sav").read_bytes()
         assert struct.unpack_from("<III", data) == (0x43413033, 1, 1)
+        # Navigate to page 2 (all 9 tiles are native arcade games)
+        press(0x224); press(0x224); press(0x224)
+        time.sleep(.08)
         headers = set()
         for i in range(8):
-            press(0x203+i)
+            press(0x202+i)
             time.sleep(.16)
             assert app.poll() is None
             # Exclude FPS, timing and animated background.
