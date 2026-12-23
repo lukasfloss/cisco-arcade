@@ -59,16 +59,29 @@ static int open_keys(void) {
     if(fd>=0 && grab(fd,1)<0){ close(fd); return -1; }
     return fd;
 }
-static int launch_gbc(int audio) {
+static int launch_gbc(int audio, int gbc_idx) {
     const char *env_bin = getenv("GBC_BIN");
     const char *bin = (env_bin && *env_bin) ? env_bin : "/mnt/flash2/gb/gbc";
     if (access(bin, X_OK) != 0) return 127;
-    char vol_arg[24];
+    const char *env_dir = getenv("GBC_SAVEDIR");
+    const char *dir = (env_dir && *env_dir) ? env_dir : "/mnt/flash2/gb";
+    const GbcTitle *gt = &gbc_titles[gbc_idx];
+    char rom_path[128], vol_arg[24], save_arg[48];
+    snprintf(rom_path, sizeof rom_path, "%s/%s", dir, gt->file);
+    if (access(rom_path, R_OK) != 0) return 10;
     snprintf(vol_arg, sizeof vol_arg, "--vol=%d", (audio && volume > 0) ? volume : 0);
+    snprintf(save_arg, sizeof save_arg, "--save=%s", gt->save);
     pid_t p = fork();
     if (p < 0) return 1;
     if (p == 0) {
-        char *args[4] = { (char *)bin, vol_arg, show_fps ? NULL : "--nofps", NULL };
+        char *args[6];
+        int n = 0;
+        args[n++] = (char *)bin;
+        args[n++] = vol_arg;
+        args[n++] = save_arg;
+        if (!show_fps) args[n++] = "--nofps";
+        args[n++] = rom_path;
+        args[n] = NULL;
         execv(bin, args);
         _exit(127);
     }
@@ -110,7 +123,7 @@ static int run(uint32_t *target,int keys,int audio,int guard) {
             speaker_close();
             grab(keys,0);
             close(keys);
-            gbc_result=launch_gbc(audio);
+            gbc_result=launch_gbc(audio, is_gbc(chosen) ? chosen - GBC_FIRST : 0);
             if(stopped)break;
             keys=open_keys();
             if(keys<0){rc=4;break;}

@@ -470,9 +470,11 @@ static const char *find_rom(const char *dir) {
 
 int main(int argc, char **argv) {
     const char *rom_arg = NULL;
+    const char *save_name = NULL;
     for (int i = 1; i < argc; i++) {
         if (strncmp(argv[i], "--vol=", 6) == 0) vol_level = atoi(argv[i] + 6);
         else if (strncmp(argv[i], "--frames=", 9) == 0) max_frames = atoi(argv[i] + 9);
+        else if (strncmp(argv[i], "--save=", 7) == 0) save_name = argv[i] + 7;
         else if (strcmp(argv[i], "--nofps") == 0) show_fps = 0;
         else if (argv[i][0] != '-') rom_arg = argv[i];
     }
@@ -492,9 +494,22 @@ int main(int argc, char **argv) {
         return 10;
     }
 
+    static char derived[64];
+    if (!save_name || !*save_name) {
+        const char *bn = strrchr(rom_arg, '/');
+        bn = bn ? bn + 1 : rom_arg;
+        size_t len = 0;
+        while (bn[len] && bn[len] != '.' && len < sizeof(derived) - 1) {
+            derived[len] = bn[len];
+            len++;
+        }
+        derived[len] = '\0';
+        save_name = len ? derived : "rom";
+    }
+
     init_exports();
     char *sdir = (char *)save_dir;
-    char *sname = "rom";
+    char *sname = (char *)save_name;
     char *zero = "0";
     rc_setvar("savedir", 1, &sdir);
     rc_setvar("savename", 1, &sname);

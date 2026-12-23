@@ -3,14 +3,32 @@
 #include "arcade.h"
 enum Mode { LOBBY, PLAY, PAUSED, SUMMARY, OPTIONS, LOAD_FD, FD_ERROR, LOAD_GBC, GBC_ERROR };
 // Native IDs (including the high score slots) stay stable. Freedoom occupies
-// slot 0 and GBC occupies the last tile; neither indexes games[] or best[].
-enum { FREEDOOM=GAMES, GBC=GAMES+1, TILES=GAMES+2, PAGES=(TILES+8)/9, DIGIT=1<<13 };
+// slot 0 and GBC ROMs occupy the trailing slots; neither indexes games[] or best[].
+enum { GBC_COUNT=4, FREEDOOM=GAMES, GBC_FIRST=GAMES+1, TILES=GAMES+1+GBC_COUNT,
+       PAGES=(TILES+8)/9, DIGIT=1<<13 };
+typedef struct {
+    const char *name;
+    const char *file;
+    const char *save;
+    const char *subtitle;
+    int color;
+} GbcTitle;
+extern const GbcTitle gbc_titles[GBC_COUNT];
 enum FdAudio { FD_MUSIC, FD_EFFECTS, FD_SILENT };
 enum FdResult { FD_DONE, FD_MISSING, FD_BUSY, FD_FAILED };
 extern int fd_audio, has_audio, volume, gbc_result;
 extern enum FdResult fd_result;
-static inline int tile_id(int slot){ return slot==0 ? FREEDOOM : (slot==GAMES+1 ? GBC : slot-1); }
-static inline int slot_of(int id){ return id==FREEDOOM ? 0 : (id==GBC ? GAMES+1 : id+1); }
+static inline int is_gbc(int id){ return id>=GBC_FIRST && id<GBC_FIRST+GBC_COUNT; }
+static inline int tile_id(int slot){
+    if(slot==0) return FREEDOOM;
+    if(slot>=GAMES+1) return GBC_FIRST+(slot-(GAMES+1));
+    return slot-1;
+}
+static inline int slot_of(int id){
+    if(id==FREEDOOM) return 0;
+    if(is_gbc(id)) return GAMES+1+(id-GBC_FIRST);
+    return id+1;
+}
 static inline int fd_sound(void){ return has_audio && volume ? fd_audio : FD_SILENT; }
 const char *fd_audio_text(void);
 void skyline(int x,int y,unsigned timer);

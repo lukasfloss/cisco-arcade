@@ -5,6 +5,12 @@ const Game *const games[GAMES] = {
     &pacman,&frogger,&sokoban,&racer,&asteroids,&chess,&cables,&pktloss,&helpdesk,
     &ray3d
 };
+const GbcTitle gbc_titles[GBC_COUNT] = {
+    { "POKEMON",      "pokemon.gbc.xz",  "pokemon",  "KRISTALL / GBC + .SAV", CYAN },
+    { "MARIO DX",     "mario_dx.gbc.xz", "mario_dx", "DELUXE / GBC + .SAV",   RED },
+    { "MARIO LAND 2", "mario_2.gb.xz",   "mario_2",  "6 COINS / GB + .SAV",   GOLD },
+    { "PINBALL 3D",   "pinball.gbc.xz",  "pinball",  "THRILLRIDE / GBC",      LILAC },
+};
 enum Mode mode;
 int chosen, won, leave, fps, show_fps, volume=2, storage_error;
 int score, ticks, fd_audio, has_audio, gbc_result;
@@ -43,7 +49,7 @@ void finish(int success) {
 static void play(void) {
     silence();
     if(chosen==FREEDOOM) { mode=LOAD_FD; return; }
-    if(chosen==GBC) { mode=LOAD_GBC; return; }
+    if(is_gbc(chosen)) { mode=LOAD_GBC; return; }
     mode=PLAY; ticks=score=record=won=0;
     statline("STUFE",1);
     games[chosen]->start();
@@ -201,14 +207,15 @@ static void external(void) {
     rect(0,0,320,240,NIGHT);
     rect(31,40,258,160,INK);
     if(mode==LOAD_GBC || mode==GBC_ERROR) {
-        frame(31,40,258,160,mode==LOAD_GBC?LILAC:RED);
-        center(160,64,"GAME BOY COLOR",2,LILAC);
+        const GbcTitle *gt = is_gbc(chosen) ? &gbc_titles[chosen - GBC_FIRST] : &gbc_titles[0];
+        frame(31,40,258,160,mode==LOAD_GBC?gt->color:RED);
+        center(160,64,gt->name,2,gt->color);
         if(mode==LOAD_GBC) {
             center(160,114,"WIRD GELADEN...",1,GOLD);
             center(160,142,"5=A  7=B  9=START  3=TURBO",1,WHITE);
             center(160,168,"* ODER ROT SPEICHERT + ZURUECK",1,DIM);
         } else {
-            const char *why=gbc_result==10?"KEIN ROM IN /MNT/FLASH2/GB":
+            const char *why=gbc_result==10?"ROM NICHT GEFUNDEN":
                             gbc_result==127?"EMULATOR NICHT INSTALLIERT":"START FEHLGESCHLAGEN";
             center(160,118,why,1,ORANGE);
             center(160,164,"OK  ZUR SPIELEAUSWAHL",1,WHITE);

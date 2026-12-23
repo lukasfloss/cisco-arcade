@@ -158,9 +158,10 @@ static void tile(int local,int slot,unsigned timer) {
         return;
     }
     int id=tile_id(slot), selected=chosen==id;
-    const Game *g=(id==FREEDOOM || id==GBC)?NULL:games[id];
-    int accent=g?g->color:(id==GBC?LILAC:ORANGE);
-    const char *name=g?g->name:(id==GBC?"GAME BOY":"FREEDOOM");
+    const Game *g=(id==FREEDOOM || is_gbc(id))?NULL:games[id];
+    const GbcTitle *gt=is_gbc(id)?&gbc_titles[id-GBC_FIRST]:NULL;
+    int accent=g?g->color:(gt?gt->color:ORANGE);
+    const char *name=g?g->name:(gt?gt->name:"FREEDOOM");
     unsigned t=selected?timer:0;
     int edge=selected?accent:0x344961;
     rect(x,y+3,96,53,0x040a18);
@@ -170,18 +171,43 @@ static void tile(int local,int slot,unsigned timer) {
         frame(x-1,y-1,98,55,accent);
     }
     if(id==FREEDOOM)skyline(x+1,y+1,t);
-    else if(id==GBC) {
-        int bob=(int)(t/12%2);
-        rect(x+1,y+1,94,37,0x1d1638);
-        // Classic Game Boy Color handheld silhouette
-        rect(x+32,y+3,32,33,LILAC);
-        frame(x+32,y+3,32,33,WHITE);
-        rect(x+35,y+6,26,15,NIGHT);
-        rect(x+37,y+8,22,11,CYAN);
-        disk(x+44+bob*2,y+13,3,GOLD);
-        disk(x+53,y+13,2,RED);
-        rect(x+36,y+25,8,3,NIGHT); rect(x+39,y+22,2,9,NIGHT);
-        disk(x+56,y+25,2,PINK); disk(x+51,y+28,2,MINT);
+    else if(gt) {
+        int gi=id-GBC_FIRST, bob=(int)(t/10%4); if(bob==3)bob=1;
+        static const int gbg[GBC_COUNT]={0x0e2a45,0x3a1822,0x362a14,0x23173c};
+        rect(x+1,y+1,94,37,gbg[gi]);
+        int cx=x+48, cy=y+19;
+        if(gi==0) { // Pokemon: Pokeball + crystal sparkle
+            disk(cx,cy,13,RED);
+            rect(cx-13,cy,27,14,gbg[gi]);
+            disk(cx,cy,13,WHITE);
+            for(int dy=-13;dy<0;dy++) {
+                int w=0; while(w*w+dy*dy<=169) w++;
+                rect(cx-w+1,cy+dy,2*w-1,1,RED);
+            }
+            rect(cx-13,cy-1,27,3,NIGHT);
+            disk(cx,cy,4,NIGHT); disk(cx,cy,2,WHITE);
+            pixel(cx-24,cy-8+bob,CYAN); pixel(cx+24,cy+6-bob,GOLD);
+        } else if(gi==1) { // Mario DX: Question block + red cap/mushroom
+            rect(cx-24,cy-8-bob,16,16,GOLD); frame(cx-24,cy-8-bob,16,16,ORANGE);
+            center(cx-16,cy-4-bob,"?",1,NIGHT);
+            disk(cx+14,cy-3,10,RED); rect(cx+4,cy-1,21,11,gbg[gi]);
+            rect(cx+9,cy-1,11,9,WHITE);
+            disk(cx+10,cy-7,2,WHITE); disk(cx+18,cy-7,2,WHITE);
+            pixel(cx+12,cy+2,NIGHT); pixel(cx+16,cy+2,NIGHT);
+        } else if(gi==2) { // Mario Land 2: 6 Golden Coins
+            for(int i=0;i<3;i++) {
+                int mx=cx-20+i*20, my=cy+(i==1?-bob:bob/2);
+                disk(mx,my,8,GOLD); disk(mx,my,6,ORANGE);
+                rect(mx-1,my-4,3,8,GOLD);
+            }
+        } else { // Pinball 3D: Table, bumpers, flippers, silver ball
+            frame(cx-26,cy-14,52,28,LILAC);
+            disk(cx-12,cy-6,5,PINK); disk(cx+12,cy-6,5,CYAN);
+            disk(cx,cy-1+bob,4,GOLD);
+            disk(cx-4+bob*3,cy+5-bob,3,WHITE);
+            line(cx-18,cy+9,cx-4,cy+12,MINT);
+            line(cx+18,cy+9,cx+4,cy+12,MINT);
+        }
     }
     else {
         static const int tones[GAMES]={
@@ -218,9 +244,9 @@ void gallery(unsigned timer) {
     int page=slot_of(chosen)/9;
     for(int i=0;i<9;i++)tile(i,page*9+i,timer);
     char buf[32], pbuf[32];
-    int c=chosen==FREEDOOM?ORANGE:(chosen==GBC?LILAC:games[chosen]->color);
+    int c=chosen==FREEDOOM?ORANGE:(is_gbc(chosen)?gbc_titles[chosen-GBC_FIRST].color:games[chosen]->color);
     if(chosen==FREEDOOM)snprintf(buf,sizeof buf,"%s",fd_audio_text());
-    else if(chosen==GBC)snprintf(buf,sizeof buf,"GBC FARBE + .SAV");
+    else if(is_gbc(chosen))snprintf(buf,sizeof buf,"%s",gbc_titles[chosen-GBC_FIRST].subtitle);
     else snprintf(buf,sizeof buf,"REKORD  %u",best[chosen]);
     label(9,212,storage_error?"SPEICHERFEHLER":buf,1,storage_error?RED:c);
     snprintf(pbuf,sizeof pbuf,"< SEITE %d/%d >",page+1,PAGES);

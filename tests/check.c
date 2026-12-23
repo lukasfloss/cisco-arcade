@@ -14,9 +14,7 @@ static void launcher(void) {
     assert(mode==LOBBY && chosen==FREEDOOM);
     assert(fd_sound()==FD_SILENT);
     has_audio=1;
-    update(LEFT,0); assert(chosen==GBC); // wraps to page 3 last tile (GAME BOY)
-    update(LEFT,0); assert(chosen==17);  // Serverraum
-    update(RIGHT,0); assert(chosen==GBC);
+    update(LEFT,0); assert(chosen==GBC_FIRST+1); // wraps to page 3 row 0 col 2 (MARIO DX)
     update(RIGHT,0); assert(chosen==FREEDOOM);
     update(DOWN,0); assert(chosen==2);
     update(UP,0); assert(chosen==FREEDOOM);
