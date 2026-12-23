@@ -149,7 +149,7 @@ static void snake_draw(void)
     }
 }
 
-const Game snake={"KABELWURM",MINT,{"2468 LENKEN","5 TURBO","32 PAKETE"},
+const Game snake={"KABELWURM",MINT,{"KREUZ LENKEN","OK/5 TURBO","32 PAKETE"},
                   snake_start,snake_step,snake_draw,NULL};
 
 /* Farbfunk. The links of a falling piece break on landing. */
@@ -380,7 +380,7 @@ static void blocks_draw(void)
     rect(cx-31,Y+156,b.cleared>=TARGET ? 64 : b.cleared/2,6,PINK);
 }
 
-const Game blocks={"FARBFUNK",PINK,{"4 6 SCHIEBEN","2 5 DREHEN","8 AB 9 FALL"},
+const Game blocks={"FARBFUNK",PINK,{"KREUZ BEWEG","OK/5 DREHEN","9 FALLEN"},
                    blocks_start,blocks_step,blocks_draw,NULL};
 
 /* Fusion. Each cell stores the exponent. Source-to-target mapping also
@@ -559,7 +559,7 @@ static void merge_draw(void)
     }
 }
 
-const Game merge={"FUSION",GOLD,{"2468 SCHIEBEN","7 ZURUECK 1X","ZIEL 2048"},
+const Game merge={"FUSION",GOLD,{"KREUZ SCHIEB","ZUR/7 UNDO","ZIEL 2048"},
                   merge_start,merge_step,merge_draw,NULL};
 
 #ifdef TEST

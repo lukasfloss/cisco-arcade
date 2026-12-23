@@ -160,7 +160,7 @@ def check(root, case):
                     reply(conn, b"<CiscoIPPhoneText><Text>Das Spiel laeuft bereits.</Text></CiscoIPPhoneText>")
             else:
                 if case == "sound":
-                    press(keys, 0x20c, 0x209, 0x20c)
+                    press(keys, 0x20c, 0x209, 0x224, 0x20c)
                 press(keys, 0x202)
                 handoff(root, keys, fb, case)
                 wait_for(arcade, "Rückkehr")

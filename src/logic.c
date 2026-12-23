@@ -212,7 +212,7 @@ static void mine_touch(int tx, int ty)
 }
 
 const Game mines = {
-    "MINENFELD", GOLD, {"2468 BEWEGEN", "5 OEFFNEN", "7/9 FLAGGE"},
+    "MINENFELD", GOLD, {"KREUZ / TOUCH", "OK OEFFNEN", "ZUR/7 FLAGGE"},
     mine_start, mine_step, mine_draw, mine_touch
 };
 

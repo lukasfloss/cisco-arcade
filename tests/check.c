@@ -26,15 +26,22 @@ static void launcher(void) {
     mode=FD_ERROR; render();
     update(ACT,0);assert(mode==LOBBY);
     update(HASH,0);assert(mode==OPTIONS);
-    update(DOWN,0);assert(fd_sound()==FD_EFFECTS);
-    update(UP,0);assert(fd_sound()==FD_MUSIC);
+    // Row 0 = volume (default 2)
     update(LEFT,0);assert(volume==1);
     update(LEFT,0);assert(!volume && fd_sound()==FD_SILENT);
-    update(DOWN,0);assert(fd_audio==FD_MUSIC);
     update(RIGHT,0);assert(volume==1 && fd_sound()==FD_MUSIC);
+    // Row 1 = DOOM audio
+    update(DOWN,0);
+    update(RIGHT,0);assert(fd_sound()==FD_EFFECTS);
+    update(LEFT,0);assert(fd_sound()==FD_MUSIC);
+    // Row 2 = DOOM level, Row 3 = DOOM skill
+    update(DOWN,0); update(RIGHT,0); assert(doom_map==2);
+    update(LEFT,0); assert(doom_map==1);
+    update(DOWN,0); update(RIGHT,0); assert(doom_skill==3);
+    update(LEFT,0); assert(doom_skill==2);
     update(K0,0);assert(show_fps);
     render(); dump(9);
-    update(ACT,0);assert(mode==LOBBY);
+    update(BACK,0);assert(mode==LOBBY);
     update(K0,0);assert(!show_fps);
     for(int id=0;id<GAMES;id++){
         int slot=slot_of(id), page=slot/9, local=slot%9;
@@ -196,15 +203,21 @@ static void touch_test(void) {
     update(MUTE, 0);   assert(volume == 4);
     update(VOL_DN, 0); assert(volume == 3);
     update(VOL_DN, 0); assert(volume == 2);
-    // Test DOOM level/skill options and SYSINFO screen via touch & keys
-    mode = OPTIONS; doom_map = 1; doom_skill = 2;
-    update(K3, 0); assert(doom_map == 2);
-    update(K1, 0); assert(doom_map == 1);
-    update(AUX, 0); assert(doom_skill == 3);
-    update(ALT, 0); assert(doom_skill == 2);
+    // Test DOOM level/skill options via cursor rows and SYSINFO screen via touch & BACK
+    mode = LOBBY; doom_map = 1; doom_skill = 2;
+    update(HASH, 0); assert(mode == OPTIONS);
+    update(DOWN, 0); update(DOWN, 0); // row 2: DOOM LEVEL
+    update(RIGHT, 0); assert(doom_map == 2);
+    update(LEFT, 0); assert(doom_map == 1);
+    update(DOWN, 0); // row 3: DOOM SKILL
+    update(RIGHT, 0); assert(doom_skill == 3);
+    update(LEFT, 0); assert(doom_skill == 2);
     touch_tap(160, 170); assert(mode == SYSINFO);
     render();
-    touch_tap(160, 120); assert(mode == LOBBY);
+    update(BACK, 0); assert(mode == LOBBY);
+    // BACK in LOBBY must NOT quit Arcade accidentally
+    leave = 0;
+    update(BACK, 0); assert(leave == 0 && mode == LOBBY);
     // Test in-game touch: Minesweeper (flag toggle + cell tap), Cable Chaos, Helpdesk, Chess
     chosen = 3; update(ACT, 0); assert(mode == PLAY && mine_flag_mode == 0);
     touch_tap(268, 182); assert(mine_flag_mode == 1); // toggle to flag mode
@@ -224,7 +237,7 @@ int main(void){
     init_arcade(42);
     assert(keymask(0x201)==K0 && keymask(0x206)==ACT && keymask(0x22b)==END);
     assert(keymask(0x221)==ACT && keymask(0x20b)==STAR && keymask(0x20c)==HASH);
-    assert(keymask(0x21e)==VOL_UP && keymask(0x21f)==VOL_DN && keymask(0x22a)==MUTE);
+    assert(keymask(0x21e)==VOL_UP && keymask(0x21f)==VOL_DN && keymask(0x22a)==MUTE && keymask(0x20d)==BACK);
     test_grid();test_logic();test_action();test_classics();test_homelab();
     puts("PASS game rules");
     key_test();launcher();touch_test();shortcut_test();persistence();audio_test();

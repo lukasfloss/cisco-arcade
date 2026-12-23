@@ -10,7 +10,7 @@ unsigned keymask(unsigned code) {
         case 0x223:return LEFT;
         case 0x224:return RIGHT;
         case 0x22a:return MUTE;
-        case 0x20d:return STAR;
+        case 0x20d:return BACK;
         case 0x22b:return END;
         default:return 0;
     }

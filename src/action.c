@@ -210,7 +210,7 @@ static void rally_draw(void) {
     draw_dust();
 }
 
-const Game rally = {"PULS DUELL",CYAN,{"2 8 BEWEGEN","5 AUFSCHLAG","GOLD TURBO"},
+const Game rally = {"PULS DUELL",CYAN,{"KREUZ HOCH/AB","OK/5 START","GOLD TURBO"},
                    rally_start,rally_step,rally_draw,NULL};
 
 // PRISMA. Jewel facets hold either a wide bat or a one-use floor.
@@ -408,7 +408,7 @@ static void bricks_draw(void) {
     draw_dust();
 }
 
-const Game bricks = {"PRISMA",ORANGE,{"4 6 BEWEGEN","5 START","BONUS FANGEN"},
+const Game bricks = {"PRISMA",ORANGE,{"KREUZ L/R","OK/5 START","BONUS FANGEN"},
                     bricks_start,bricks_step,bricks_draw,NULL};
 
 // NOVA WACHE. Six drifting squadrons, a rechargeable nova clears enemy fire.
@@ -572,7 +572,7 @@ static void orbit_draw(void) {
     draw_dust();
 }
 
-const Game orbit = {"NOVA WACHE",LILAC,{"2 4 6 8 FLUG","5 FEUER","7 NOVA"},
+const Game orbit = {"NOVA WACHE",LILAC,{"KREUZ FLUG","OK/5 FEUER","ZUR/7 NOVA"},
                    orbit_start,orbit_step,orbit_draw,NULL};
 
 #ifdef TEST

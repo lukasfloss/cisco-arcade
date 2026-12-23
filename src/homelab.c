@@ -176,7 +176,7 @@ static void ch_touch(int tx, int ty) {
     ch_cy = (ty - oy) / cell;
     ch_tick(ACT, 0);
 }
-const Game chess = { "MINI SCHACH", WHITE, { "2/4/6/8 FELD", "5 WAHL/ZUG", "7 ABBRUCH" }, ch_start, ch_tick, ch_draw, ch_touch };
+const Game chess = { "MINI SCHACH", WHITE, { "KREUZ / TOUCH", "OK WAHL/ZUG", "ZUR/7 ABBR." }, ch_start, ch_tick, ch_draw, ch_touch };
 
 // ============================================================================
 // 7. CABLE CHAOS (Homelab Net-Puzzle, 6x6 garantierter Spanning-Tree)
@@ -295,7 +295,7 @@ static void cc_touch(int tx, int ty) {
     cc_cy = (ty - oy) / cell;
     cc_tick(ACT, 0);
 }
-const Game cables = { "CABLE CHAOS", CYAN, { "2/4/6/8 FELD", "5 KABEL DREH", "ALL AN SWITCH" }, cc_start, cc_tick, cc_draw, cc_touch };
+const Game cables = { "CABLE CHAOS", CYAN, { "KREUZ / TOUCH", "OK DREHEN", "ALL AN SWITCH" }, cc_start, cc_tick, cc_draw, cc_touch };
 
 // ============================================================================
 // 8. PACKET LOSS (Homelab: Datenpaket durch Firewalls & Switches zum Gateway)
@@ -405,7 +405,7 @@ static void pl_draw(void) {
     rect(X + pl_x - 5, Y + pl_y - 4, 10, 8, PINK);
     frame(X + pl_x - 5, Y + pl_y - 4, 10, 8, WHITE);
 }
-const Game pktloss = { "PACKET LOSS", PINK, { "2/4/6/8 ROUTE", "3 SWITCHES", "DANN ZUM GW" }, pl_start, pl_tick, pl_draw, NULL };
+const Game pktloss = { "PACKET LOSS", PINK, { "KREUZ ROUTE", "3 SWITCHES", "DANN ZUM GW" }, pl_start, pl_tick, pl_draw, NULL };
 
 // ============================================================================
 // 9. HELPDESK (Homelab: 9 Server-Racks auf Ziffern 1-9 retten)
@@ -498,7 +498,7 @@ static void hd_touch(int tx, int ty) {
     if (lx >= cw - 6 || ly >= ch - 6) return;
     hd_press_rack(row * 3 + col);
 }
-const Game helpdesk = { "HELPDESK", ORANGE, { "1-9 TICKET OK", "SLA BEACHTEN", "30 TICKETS" }, hd_start, hd_tick, hd_draw, hd_touch };
+const Game helpdesk = { "HELPDESK", ORANGE, { "1-9 / TOUCH", "SLA BEACHTEN", "30 TICKETS" }, hd_start, hd_tick, hd_draw, hd_touch };
 
 // ============================================================================
 // 10. SERVERRAUM 3D (Wolfenstein-Style Integer DDA Raycaster)
@@ -640,7 +640,7 @@ static void r3_draw(void) {
     }
     rect(mx0 + (r3_px >> 8) * ms, my0 + (r3_py >> 8) * ms, ms, ms, WHITE);
 }
-const Game ray3d = { "SERVERRAUM", BLUE, { "2/8 LAUF 4/6", "5 RACK KUEHL", "DANN AUSGANG" }, r3_start, r3_tick, r3_draw, NULL };
+const Game ray3d = { "SERVERRAUM", BLUE, { "KREUZ LAUFEN", "OK/5 KUEHLEN", "DANN AUSGANG" }, r3_start, r3_tick, r3_draw, NULL };
 
 #ifdef TEST
 void test_homelab(void) {

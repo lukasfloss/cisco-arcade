@@ -11,7 +11,7 @@
 enum { X=8, Y=28, W=208, H=184, HZ=50, GAMES=18 };
 enum { UP=1<<2, DOWN=1<<8, LEFT=1<<4, RIGHT=1<<6, ACT=1<<5,
        ALT=1<<7, AUX=1<<9, K1=1<<1, K3=1<<3, K0=1, STAR=1<<10, HASH=1<<11, END=1<<12,
-       VOL_UP=1<<14, VOL_DN=1<<15, MUTE=1<<16 };
+       VOL_UP=1<<14, VOL_DN=1<<15, MUTE=1<<16, BACK=1<<17 };
 enum { NIGHT=0x080f20, INK=0x101d34, PANEL=0x192b48, GRID=0x263954,
        WHITE=0xf5f6ea, DIM=0x94afc8, BLUE=0x56aaff, MINT=0x51f9bb,
        CYAN=0x46e0fc, GOLD=0xffd66b, RED=0xff586c, PINK=0xff81c5,

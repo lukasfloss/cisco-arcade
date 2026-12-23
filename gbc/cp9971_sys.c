@@ -446,8 +446,8 @@ static void draw_chrome(void) {
     draw_side_btn(566, 216, 70, 64, "MUTE",  mt ? 0x4a1822 : 0x142640, mt ? 0xff586c : 0x263954, mt ? 0xff586c : 0x94afc8);
     draw_side_btn(566, 356, 70, 64, "MENUE", 0x192b48, 0xffd66b, 0xffd66b);
 
-    // Bottom key legend
-    draw_text(86, 463, "5=A  7=B  9=START  1=SEL  3=TURBO  #=SAVE  *=MENUE", 1, 0x94afc8);
+    // Bottom key legend (two-handed gamepad layout: D-Pad left, keypad right)
+    draw_text(44, 463, "KREUZ=PAD  6/OK=A  4/ZUR=B  9=START  7=SEL  1=LOAD  #=SAVE  *=MENUE", 1, 0x94afc8);
 }
 
 void vid_end(void) {
@@ -737,21 +737,24 @@ void ev_poll(int wait) {
         int down = (ev[i].value != 0);
         int edge = (ev[i].value == 1);
         switch (ev[i].code) {
-        case 0x220: case 0x203: pad_set(PAD_UP, down); break;
-        case 0x222: case 0x209: pad_set(PAD_DOWN, down); break;
-        case 0x223: case 0x205: pad_set(PAD_LEFT, down); break;
-        case 0x224: case 0x207: pad_set(PAD_RIGHT, down); break;
-        case 0x221: case 0x206: pad_set(PAD_A, down); break;
-        case 0x208:             pad_set(PAD_B, down); break;
+        // Left hand: physical D-pad (no conflict with right-hand keypad A/B)
+        case 0x220:             pad_set(PAD_UP, down); break;
+        case 0x222:             pad_set(PAD_DOWN, down); break;
+        case 0x223:             pad_set(PAD_LEFT, down); break;
+        case 0x224:             pad_set(PAD_RIGHT, down); break;
+        // Right hand (and center/back): ergonomic Game Boy layout (B left = 4/Back, A right = 6/5/OK)
+        case 0x221: case 0x206: case 0x207: pad_set(PAD_A, down); break;
+        case 0x205: case 0x20d:             pad_set(PAD_B, down); break;
         case 0x20a:             pad_set(PAD_START, down); break;
-        case 0x202:             pad_set(PAD_SELECT, down); break;
+        case 0x208:             pad_set(PAD_SELECT, down); break;
         case 0x204:             turbo_held = down; break;
+        case 0x202: if (edge) quick_state_load(); break;
         case 0x201: if (edge) { show_fps = !show_fps; need_full_repaint = 1; } break;
         case 0x21e: if (edge) vol_up_act(); break;
         case 0x21f: if (edge) vol_dn_act(); break;
         case 0x22a: if (edge) mute_toggle_act(); break;
         case 0x20c: if (edge) quick_state_save(); break;
-        case 0x20b: case 0x20d: case 0x22b:
+        case 0x20b: case 0x22b:
             if (edge) {
                 quit_req = 1;
                 emu_pause(1);

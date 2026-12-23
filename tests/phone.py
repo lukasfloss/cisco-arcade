@@ -62,7 +62,7 @@ def session_check():
         press(0x201, True)
         press(0x20c)
         press(0x223)
-        press(0x221)
+        press(0x20d)
         wait_for(lambda: (root / "arcade.sav").exists())
         data = (root / "arcade.sav").read_bytes()
         assert struct.unpack_from("<III", data) == (0x43413034, 1, 0x101)

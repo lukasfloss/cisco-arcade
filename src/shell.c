@@ -28,7 +28,7 @@ const char *fd_audio_text(void) {
     return names[fd_sound()];
 }
 uint32_t best[GAMES];
-static int stat_value, clock_ui, record, saved_vol=2, vol_hud;
+static int stat_value, clock_ui, record, saved_vol=2, vol_hud, opt_row;
 static char stat_name[14];
 static uint32_t seed;
 static unsigned start_key;
@@ -86,7 +86,7 @@ void update(unsigned p,unsigned held) {
     }
     if(mode==LOBBY) {
         if(p&STAR) leave=1;
-        else if(p&HASH) mode=OPTIONS;
+        else if(p&HASH) { opt_row=0; mode=OPTIONS; }
         else if(p&DIGIT) {
             int page=slot_of(chosen)/9;
             for(int i=0;i<9;i++) {
@@ -135,40 +135,53 @@ void update(unsigned p,unsigned held) {
             chosen=tile_id(next);
         }
     } else if(mode==FD_ERROR || mode==LOAD_FD || mode==GBC_ERROR || mode==LOAD_GBC) {
-        if(p&(STAR|ACT)) mode=LOBBY;
+        if(p&(STAR|ACT|BACK)) mode=LOBBY;
     } else if(mode==OPTIONS) {
-        if(p&(STAR|HASH|ACT)) mode=LOBBY;
-        else if((p&(UP|DOWN)) && has_audio && volume) {
-            fd_audio=(fd_audio+(p&DOWN?1:2))%3;
-            sound(560,70);
-        } else if(p&(LEFT|RIGHT)){
-            volume=(volume+((p&RIGHT)?1:4))%5;
-            sound(660,95);
-        } else if(p&K1) {
-            doom_map = doom_map > 1 ? doom_map - 1 : 32;
-            sound(480,50);
-        } else if(p&K3) {
-            doom_map = doom_map < 32 ? doom_map + 1 : 1;
-            sound(520,50);
-        } else if(p&ALT) {
-            doom_skill = doom_skill > 1 ? doom_skill - 1 : 5;
-            sound(460,50);
-        } else if(p&AUX) {
-            doom_skill = doom_skill < 5 ? doom_skill + 1 : 1;
-            sound(540,50);
+        if(p&(STAR|HASH|BACK)) { mode=LOBBY; sound(440,45); }
+        else if(p&UP) { opt_row=(opt_row+6)%7; sound(420,35); }
+        else if(p&DOWN) { opt_row=(opt_row+1)%7; sound(420,35); }
+        else if(p&(LEFT|RIGHT)) {
+            int dir=(p&RIGHT)?1:-1;
+            if(opt_row==0) {
+                volume=(volume+(dir>0?1:4))%5;
+                sound(660,80);
+            } else if(opt_row==1 && has_audio && volume) {
+                fd_audio=(fd_audio+(dir>0?1:2))%3;
+                sound(560,65);
+            } else if(opt_row==2) {
+                doom_map=dir>0?(doom_map<32?doom_map+1:1):(doom_map>1?doom_map-1:32);
+                sound(500,50);
+            } else if(opt_row==3) {
+                doom_skill=dir>0?(doom_skill<5?doom_skill+1:1):(doom_skill>1?doom_skill-1:5);
+                sound(540,50);
+            } else if(opt_row==4) {
+                show_fps=!show_fps;
+                sound(520,50);
+            }
+        } else if(p&ACT) {
+            if(opt_row==0) { volume=(volume+1)%5; sound(660,80); }
+            else if(opt_row==1 && has_audio && volume) { fd_audio=(fd_audio+1)%3; sound(560,65); }
+            else if(opt_row==2) { doom_map=doom_map<32?doom_map+1:1; sound(500,50); }
+            else if(opt_row==3) { doom_skill=doom_skill<5?doom_skill+1:1; sound(540,50); }
+            else if(opt_row==4) { show_fps=!show_fps; sound(520,50); }
+            else if(opt_row==5) { mode=SYSINFO; sound(560,50); }
+            else { mode=LOBBY; sound(440,45); }
         }
     } else if(mode==SYSINFO) {
-        if(p&(STAR|HASH|ACT)) { mode=LOBBY; sound(440,45); }
+        if(p&(STAR|HASH|ACT|BACK)) { mode=LOBBY; sound(440,45); }
     } else if(p&STAR) {
         hook_paused=0; mode=LOBBY; silence();
     } else if(mode==SUMMARY) {
         if(p&ACT) play();
-    } else if(p&HASH || (mode==PAUSED && (p&ACT))) {
+        else if(p&BACK) { mode=LOBBY; silence(); }
+    } else if(p&HASH || (mode==PAUSED && (p&(ACT|BACK)))) {
         hook_paused=0;
         mode=mode==PAUSED?PLAY:PAUSED;
     } else if(mode==PLAY) {
         ticks++;
-        games[chosen]->step(p&0x3feu,held&0x3feu&~start_key);
+        unsigned gp=(p&0x3feu) | ((p&BACK)?ALT:0u);
+        unsigned gh=((held&0x3feu) | ((held&BACK)?ALT:0u)) & ~start_key;
+        games[chosen]->step(gp,gh);
     }
 }
 
@@ -205,12 +218,13 @@ void touch_tap(int tx,int ty) {
         }
         if(ty>=224) {
             if(tx<90) { mode=SYSINFO; sound(520,45); }
-            else if(tx<180) { mode=OPTIONS; sound(500,45); }
+            else if(tx<180) { opt_row=0; mode=OPTIONS; sound(500,45); }
             else if(tx<258) { show_fps=!show_fps; sound(480,40); }
             else { leave=1; }
         }
     } else if(mode==OPTIONS) {
         if(ty>=58 && ty<=82) {
+            opt_row=0;
             if(tx>=156 && tx<272) {
                 int v=(tx-156)/29+1;
                 if(v<1) v=1;
@@ -221,18 +235,23 @@ void touch_tap(int tx,int ty) {
             }
             sound(660,80);
         } else if(ty>=83 && ty<=101) {
+            opt_row=1;
             if(has_audio && volume) { fd_audio=(fd_audio+1)%3; sound(560,70); }
         } else if(ty>=102 && ty<=120) {
+            opt_row=2;
             if(tx<215) doom_map = doom_map > 1 ? doom_map - 1 : 32;
             else doom_map = doom_map < 32 ? doom_map + 1 : 1;
             sound(500,50);
         } else if(ty>=121 && ty<=139) {
+            opt_row=3;
             if(tx<215) doom_skill = doom_skill > 1 ? doom_skill - 1 : 5;
             else doom_skill = doom_skill < 5 ? doom_skill + 1 : 1;
             sound(540,50);
         } else if(ty>=140 && ty<=158) {
+            opt_row=4;
             show_fps=!show_fps; sound(520,50);
         } else if(ty>=160 && ty<=182) {
+            opt_row=5;
             mode=SYSINFO; sound(560,50);
         } else if(ty>=184) {
             mode=LOBBY; sound(440,50);
@@ -323,24 +342,28 @@ static void options(void) {
     rect(0,0,320,240,NIGHT);
     frame(16,23,288,196,GRID);
     rect(18,25,284,192,INK);
-    center(160,34,"EINSTELLUNGEN",2,WHITE);
-    label(34,66,"4 6  LAUTSTAERKE",1,CYAN);
-    for(int j=0;j<4;j++) rect(160+j*29,62,25,13,j<volume?MINT:GRID);
-    if(!volume) label(278,66,"AUS",1,RED);
-    label(34,88,"2 8  DOOM TON",1,CYAN);
+    center(160,33,"EINSTELLUNGEN",2,WHITE);
+    static const int ry[7]={60,83,102,121,140,162,188};
+    static const int rh[7]={18,17,17,17,17,18,16};
+    rect(24,ry[opt_row],272,rh[opt_row],PANEL);
+    frame(24,ry[opt_row],272,rh[opt_row],GOLD);
+    label(28,ry[opt_row]+5,">",1,GOLD);
+    label(38,65,"LAUTSTAERKE",1,opt_row==0?WHITE:CYAN);
+    for(int j=0;j<4;j++) rect(160+j*29,63,25,12,j<volume?MINT:GRID);
+    if(!volume) label(278,65,"AUS",1,RED);
+    label(38,88,"DOOM TON",1,opt_row==1?WHITE:CYAN);
     label(160,88,fd_audio_text(),1,has_audio && volume ? WHITE : DIM);
-    label(34,107,"1 3  DOOM LEVEL",1,CYAN);
+    label(38,107,"DOOM LEVEL",1,opt_row==2?WHITE:CYAN);
     snprintf(buf,sizeof buf,"< MAP%02d >",doom_map);
     label(160,107,buf,1,GOLD);
-    label(34,126,"7 9  DOOM SKILL",1,CYAN);
+    label(38,126,"DOOM SKILL",1,opt_row==3?WHITE:CYAN);
     snprintf(buf,sizeof buf,"< %s >",doom_skill_name());
     label(160,126,buf,1,ORANGE);
-    label(34,145,"0    FPS ANZEIGE",1,CYAN);
+    label(38,145,"FPS ANZEIGE",1,opt_row==4?WHITE:CYAN);
     label(160,145,show_fps?"EIN":"AUS",1,WHITE);
-    rect(60,162,200,18,PANEL);
-    frame(60,162,200,18,CYAN);
-    center(160,167,"REKORDE & SYSTEMINFO",1,WHITE);
-    center(160,194,storage_error?"SPEICHERFEHLER":"5   ZURUECK",1,storage_error?RED:GOLD);
+    center(160,167,"REKORDE & SYSTEMINFO",1,opt_row==5?GOLD:CYAN);
+    center(160,192,storage_error?"SPEICHERFEHLER":"ZURUECK INS MENUE",1,storage_error?RED:(opt_row==6?GOLD:WHITE));
+    center(160,224,"KREUZ: WAHL/WERT   OK: AUSFUEHREN   ZUR/*: MENUE",1,DIM);
 }
 static void sysinfo_draw(void) {
     char buf[36];
@@ -379,9 +402,10 @@ static void external(void) {
         frame(31,40,258,160,mode==LOAD_GBC?gt->color:RED);
         center(160,64,gt->name,2,gt->color);
         if(mode==LOAD_GBC) {
-            center(160,114,"WIRD GELADEN...",1,GOLD);
-            center(160,142,"5=A  7=B  9=START  3=TURBO",1,WHITE);
-            center(160,168,"* ODER ROT SPEICHERT + ZURUECK",1,DIM);
+            center(160,112,"WIRD GELADEN...",1,GOLD);
+            center(160,136,"KREUZ=PAD  6/OK=A  4/ZUR=B",1,WHITE);
+            center(160,152,"9=START  7=SEL  1=LOAD  #=SAVE",1,CYAN);
+            center(160,172,"* ODER ROT SPEICHERT + ZURUECK",1,DIM);
         } else {
             const char *why=gbc_result==10?"ROM NICHT GEFUNDEN":
                             gbc_result==127?"EMULATOR NICHT INSTALLIERT":"START FEHLGESCHLAGEN";
@@ -396,9 +420,10 @@ static void external(void) {
     if(mode==LOAD_FD) {
         char dbuf[32];
         snprintf(dbuf,sizeof dbuf,"MAP%02d  %s  %s",doom_map,doom_skill_name(),fd_audio_text());
-        center(160,133,dbuf,1,GOLD);
-        center(160,152,"WIRD GELADEN / CA. 25 SEK.",1,WHITE);
-        center(160,178,"ROTER HOERER ZUR SPIELEAUSWAHL",1,DIM);
+        center(160,126,dbuf,1,GOLD);
+        center(160,144,"KREUZ=LAUF  6/5=FEUER  4=TUER",1,WHITE);
+        center(160,159,"1/3=WAFFE  9=RENN  7=MAP  ZUR=ESC",1,CYAN);
+        center(160,178,"*/ROT = ZURUECK (CA. 25 SEK. LADEN)",1,DIM);
     } else {
         const char *why=fd_result==FD_MISSING?"STARTER NICHT VERFUEGBAR":
                         fd_result==FD_BUSY?"SPIEL LAEUFT BEREITS":"START FEHLGESCHLAGEN";
