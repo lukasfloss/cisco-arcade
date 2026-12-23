@@ -395,7 +395,6 @@ void mbc_write(int a, byte b)
 			mbc.enableram = ((b & 0x0F) == 0x0A);
 			break;
 		case 0x2:
-			if ((b & 0xFF) == 0) b = 0x01;
 			mbc.rombank = (mbc.rombank & 0x100) | (b & 0xFF);
 			break;
 		case 0x3:

@@ -154,6 +154,18 @@ static void touch_test(void) {
     assert(touch_parse(&ts, ev, 4, 550, &tx, &ty) == 0);
     // Accepted after 140 ms
     assert(touch_parse(&ts, ev, 4, 700, &tx, &ty) == 1);
+    // Test Cisco touchscreen.ko 20-byte TsSample format (640x480 calibrated -> 320x240)
+    Touch ts20;
+    touch_init(&ts20);
+    TsSample cs[] = {
+        {300, 100, 1, 10, 1000},
+        {302, 102, 1, 10, 2000},
+        {302, 102, 0, 10, 3000}
+    };
+    assert(touch_parse_ts(&ts20, cs, 3, 500, &tx, &ty) == 1);
+    assert(tx == 151 && ty == 51);
+    assert(touch_parse_ts(&ts20, cs, 3, 550, &tx, &ty) == 0);
+    assert(touch_parse_ts(&ts20, cs, 3, 700, &tx, &ty) == 1);
     // Test menu taps: start Kabelwurm (page 1 tile 7 -> col 0, row 2 -> x=50, y=170)
     init_arcade(77);
     touch_tap(50, 170);
@@ -175,12 +187,23 @@ static void touch_test(void) {
     touch_tap(160, 194); assert(mode == LOBBY);
     // Tap exit
     touch_tap(290, 230); assert(leave == 1);
+    // Test hardware Volume +, Volume - and Mute keys
+    volume = 2;
+    update(VOL_UP, 0); assert(volume == 3);
+    update(VOL_UP, 0); assert(volume == 4);
+    update(VOL_UP, 0); assert(volume == 4);
+    update(MUTE, 0);   assert(volume == 0);
+    update(MUTE, 0);   assert(volume == 4);
+    update(VOL_DN, 0); assert(volume == 3);
+    update(VOL_DN, 0); assert(volume == 2);
+    render();
     puts("PASS touch driver, debounce, calibration mapping and menu/in-game hitboxes");
 }
 int main(void){
     init_arcade(42);
     assert(keymask(0x201)==K0 && keymask(0x206)==ACT && keymask(0x22b)==END);
     assert(keymask(0x221)==ACT && keymask(0x20b)==STAR && keymask(0x20c)==HASH);
+    assert(keymask(0x21e)==VOL_UP && keymask(0x21f)==VOL_DN && keymask(0x22a)==MUTE);
     test_grid();test_logic();test_action();test_classics();test_homelab();
     puts("PASS game rules");
     key_test();launcher();touch_test();shortcut_test();persistence();audio_test();

@@ -49,6 +49,9 @@ static int key_fd = -1;
 static int key_grabbed = 0;
 
 static int vol_level = 2;
+static int saved_vol = 2;
+static int vol_banner = 0;
+static int mute_flush = 0;
 static int show_fps = 1;
 static int turbo_held = 0;
 static int saved_banner = 0;
@@ -295,6 +298,16 @@ void vid_end(void) {
     if (turbo_held) {
         draw_text(270, 5, "TURBO", 2, 0xffd66b);
     }
+    if (vol_banner > 0) {
+        vol_banner--;
+        if (vol_level <= 0) {
+            draw_text(165, 5, "MUTE", 2, 0xff586c);
+        } else {
+            char vbuf[16];
+            snprintf(vbuf, sizeof vbuf, "VOL %d", vol_level);
+            draw_text(165, 5, vbuf, 2, 0x51f9bb);
+        }
+    }
     if (saved_banner > 0) {
         saved_banner--;
         draw_text(440, 5, "SAVED", 2, 0x51f9bb);
@@ -344,6 +357,8 @@ void joy_init(void) {}
 void joy_poll(void) {}
 void joy_close(void) {}
 
+static void ensure_rtp(void);
+
 void ev_poll(int wait) {
     (void)wait;
     if (sig_stop || quit_req) {
@@ -370,6 +385,35 @@ void ev_poll(int wait) {
         case 0x202:             pad_set(PAD_SELECT, down); break;
         case 0x204:             turbo_held = down; break;
         case 0x201: if (edge) show_fps = !show_fps; break;
+        case 0x21e: // Volume +
+            if (edge) {
+                if (vol_level < 4) vol_level++;
+                saved_vol = vol_level;
+                ensure_rtp();
+                vol_banner = 120;
+            }
+            break;
+        case 0x21f: // Volume -
+            if (edge) {
+                if (vol_level > 0) vol_level--;
+                if (vol_level > 0) saved_vol = vol_level;
+                else mute_flush = 2;
+                vol_banner = 120;
+            }
+            break;
+        case 0x22a: // Mute (Microphone key)
+            if (edge) {
+                if (vol_level > 0) {
+                    saved_vol = vol_level;
+                    vol_level = 0;
+                    mute_flush = 2;
+                } else {
+                    vol_level = saved_vol > 0 ? saved_vol : 2;
+                    ensure_rtp();
+                }
+                vol_banner = 120;
+            }
+            break;
         case 0x20c: if (edge) persist_saves(1); break;
         case 0x20b: case 0x20d: case 0x22b:
             if (edge) {
@@ -398,14 +442,8 @@ static uint8_t ulaw_enc(int v) {
     return (uint8_t)~(sign | (e << 4) | ((v >> (e + 3)) & 15));
 }
 
-void pcm_init(void) {
-    memset(&pcm, 0, sizeof pcm);
-    pcm.hz = 8000;
-    pcm.stereo = 0;
-    pcm.buf = pcm_buf;
-    pcm.len = (int)sizeof pcm_buf;
-    pcm.pos = 0;
-    if (vol_level <= 0) return;
+static void ensure_rtp(void) {
+    if (rtp_fd >= 0) return;
     int fd = socket(AF_INET, SOCK_DGRAM, 0);
     if (fd < 0) return;
     struct sockaddr_in sink = {
@@ -421,8 +459,21 @@ void pcm_init(void) {
     rtp_fd = fd;
 }
 
+void pcm_init(void) {
+    memset(&pcm, 0, sizeof pcm);
+    pcm.hz = 8000;
+    pcm.stereo = 0;
+    pcm.buf = pcm_buf;
+    pcm.len = (int)sizeof pcm_buf;
+    pcm.pos = 0;
+    if (vol_level > 0) {
+        saved_vol = vol_level;
+        ensure_rtp();
+    }
+}
+
 int pcm_submit(void) {
-    if (rtp_fd >= 0 && vol_level > 0 && pcm.pos > 0) {
+    if (rtp_fd >= 0 && (vol_level > 0 || mute_flush > 0) && pcm.pos > 0) {
         uint8_t pkt[172];
         pkt[0] = 0x80; pkt[1] = 0;
         pkt[2] = (uint8_t)(rtp_seq >> 8); pkt[3] = (uint8_t)(rtp_seq & 0xff);
@@ -430,10 +481,15 @@ int pcm_submit(void) {
         pkt[6] = (uint8_t)(rtp_ts >> 8);  pkt[7] = (uint8_t)(rtp_ts & 0xff);
         pkt[8] = (uint8_t)(rtp_ssrc >> 24); pkt[9] = (uint8_t)(rtp_ssrc >> 16);
         pkt[10] = (uint8_t)(rtp_ssrc >> 8); pkt[11] = (uint8_t)(rtp_ssrc & 0xff);
-        int gain = vol_level * 48; // 48..192
-        for (int i = 0; i < 160; i++) {
-            int s = (i < pcm.pos) ? ((int)pcm_buf[i] - 128) * gain : 0;
-            pkt[12 + i] = ulaw_enc(s);
+        if (vol_level > 0) {
+            int gain = vol_level * 48; // 48..192
+            for (int i = 0; i < 160; i++) {
+                int s = (i < pcm.pos) ? ((int)pcm_buf[i] - 128) * gain : 0;
+                pkt[12 + i] = ulaw_enc(s);
+            }
+        } else {
+            memset(pkt + 12, 0xff, 160); // u-Law silence flush on mute
+            mute_flush--;
         }
         rtp_seq++;
         rtp_ts += 160;

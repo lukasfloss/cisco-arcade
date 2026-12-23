@@ -1,7 +1,6 @@
 #include "runtime.h"
 #include <errno.h>
 #include <fcntl.h>
-#include <sys/ioctl.h>
 #include <unistd.h>
 
 #ifdef LAB
@@ -9,37 +8,6 @@
 #else
 #define TOUCH_DEV "/dev/input/touchscreen0"
 #endif
-
-// Linux 2.6.18 input_absinfo has 5 int32 fields (20 bytes -> 0x80144540 + axis).
-// Modern Linux >= 2.6.31 has 6 int32 fields (24 bytes -> 0x80184540 + axis).
-static int read_abs_bounds(int fd, int axis, int *lo, int *hi) {
-    int32_t info6[6] = {0};
-    unsigned long cmd26 = 0x80144540UL + (unsigned long)axis;
-    unsigned long cmd31 = 0x80184540UL + (unsigned long)axis;
-    if (ioctl(fd, cmd26, info6) == 0 || ioctl(fd, cmd31, info6) == 0) {
-        if (info6[2] > info6[1]) {
-            *lo = info6[1];
-            *hi = info6[2];
-            return 1;
-        }
-    }
-    return 0;
-}
-
-static int load_pointercal(int cal[7]) {
-    static const char *const paths[] = {
-        "/etc/pointercal", "/usr/local/etc/pointercal", "/mnt/flash2/pointercal", NULL
-    };
-    for (int i = 0; paths[i]; i++) {
-        FILE *f = fopen(paths[i], "r");
-        if (!f) continue;
-        int ok = fscanf(f, "%d %d %d %d %d %d %d",
-                        &cal[0], &cal[1], &cal[2], &cal[3], &cal[4], &cal[5], &cal[6]) == 7;
-        fclose(f);
-        if (ok && cal[6] != 0) return 1;
-    }
-    return 0;
-}
 
 void touch_init(Touch *t) {
     memset(t, 0, sizeof *t);
@@ -53,19 +21,15 @@ void touch_open(Touch *t) {
     int fd = open(TOUCH_DEV, O_RDONLY | O_NONBLOCK);
     if (fd < 0) return;
     t->fd = fd;
-#ifndef LAB
-    if (ioctl(fd, 0x40044590UL, (void *)1) == 0) t->grabbed = 1;
-    t->use_cal = load_pointercal(t->cal);
-    read_abs_bounds(fd, 0, &t->min_x, &t->max_x);
-    read_abs_bounds(fd, 1, &t->min_y, &t->max_y);
-#endif
+    // Cisco's touchscreen.ko already applies factory MfgInfo linear calibration
+    // to 640x480 coordinates and emits 20-byte TsSample structs; it has no EVIOCGRAB.
+    // Drain any stale samples queued before launch (e.g. tap in Cisco Applications menu).
+    TsSample stale[16];
+    while (read(fd, stale, sizeof stale) > 0) {}
 }
 
 void touch_close(Touch *t) {
     if (t->fd >= 0) {
-#ifndef LAB
-        if (t->grabbed) ioctl(t->fd, 0x40044590UL, (void *)0);
-#endif
         close(t->fd);
         t->fd = -1;
         t->grabbed = 0;
@@ -132,27 +96,47 @@ int touch_parse(Touch *t, const Key *ev, int count, uint32_t now_ms, int *tx, in
     return tapped;
 }
 
+int touch_parse_ts(Touch *t, const TsSample *s, int count, uint32_t now_ms, int *tx, int *ty) {
+    int tapped = 0;
+    for (int i = 0; i < count; i++) {
+        if (s[i].pressure > 0) {
+            t->raw_x = s[i].x;
+            t->raw_y = s[i].y;
+            t->has_x = 1;
+            t->has_y = 1;
+            t->down = 1;
+        } else if (t->down) {
+            t->down = 0;
+            if (!t->has_x && s[i].x >= 0 && s[i].y >= 0) {
+                t->raw_x = s[i].x;
+                t->raw_y = s[i].y;
+                t->has_x = 1;
+                t->has_y = 1;
+            }
+            if (t->has_x && t->has_y && (uint32_t)(now_ms - t->last_tap_ms) >= 140u) {
+                touch_map(t, t->raw_x, t->raw_y, tx, ty);
+                t->last_tap_ms = now_ms;
+                tapped = 1;
+            }
+            t->has_x = t->has_y = 0;
+        }
+    }
+    return tapped;
+}
+
 int touch_poll(Touch *t, uint32_t now_ms, int *tx, int *ty) {
     if (t->fd < 0) return 0;
-    Key ev[32];
-    ssize_t n = read(t->fd, ev, sizeof ev);
-    if (n <= 0 || (n % (ssize_t)sizeof(Key)) != 0) return 0;
-    return touch_parse(t, ev, (int)(n / (ssize_t)sizeof(Key)), now_ms, tx, ty);
+    TsSample s[32];
+    ssize_t n = read(t->fd, s, sizeof s);
+    if (n <= 0 || (n % (ssize_t)sizeof(TsSample)) != 0) return 0;
+    return touch_parse_ts(t, s, (int)(n / (ssize_t)sizeof(TsSample)), now_ms, tx, ty);
 }
 
 int touch_probe(void) {
     int fd = open("/dev/input/touchscreen0", O_RDONLY | O_NONBLOCK);
     if (fd < 0) { printf("TOUCH_OPEN_ERR=%d\n", errno); return 1; }
-    int lx = 0, hx = 0, ly = 0, hy = 0, lp = 0, hp = 0;
-    int ox = read_abs_bounds(fd, 0, &lx, &hx);
-    int oy = read_abs_bounds(fd, 1, &ly, &hy);
-    int op = read_abs_bounds(fd, 24, &lp, &hp);
     close(fd);
-    int cal[7] = {0};
-    int hc = load_pointercal(cal);
-    printf("ABS_X=%d(%d..%d) ABS_Y=%d(%d..%d) ABS_P=%d(%d..%d) POINTERCAL=%d",
-           ox, lx, hx, oy, ly, hy, op, lp, hp, hc);
-    if (hc) printf("(%d %d %d %d %d %d %d)", cal[0], cal[1], cal[2], cal[3], cal[4], cal[5], cal[6]);
-    putchar('\n');
+    printf("TOUCH_DEV_OK=1 SAMPLE_BYTES=%u DEFAULT_BOUNDS=0..639x0..479\n",
+           (unsigned)sizeof(TsSample));
     return 0;
 }

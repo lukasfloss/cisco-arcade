@@ -3,6 +3,8 @@
 #include "shell.h"
 typedef struct { uint32_t sec,usec; uint16_t type,code; int32_t value; } Key;
 _Static_assert(sizeof(Key)==16,"Raven keypad event size");
+typedef struct { int32_t x, y, pressure; uint32_t sec, usec; } TsSample;
+_Static_assert(sizeof(TsSample)==20,"Cisco touchscreen.ko sample size");
 typedef struct {
     unsigned queue[32], held[32], read, write;
     unsigned char down[44];
@@ -18,6 +20,7 @@ void touch_open(Touch *);
 void touch_close(Touch *);
 void touch_map(const Touch *,int rx,int ry,int *lx,int *ly);
 int touch_parse(Touch *,const Key *,int,uint32_t now_ms,int *tx,int *ty);
+int touch_parse_ts(Touch *,const TsSample *,int,uint32_t now_ms,int *tx,int *ty);
 int touch_poll(Touch *,uint32_t now_ms,int *tx,int *ty);
 int touch_probe(void);
 void take_input(Input *,const Key *,int,unsigned *,unsigned *);

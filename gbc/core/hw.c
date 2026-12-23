@@ -62,11 +62,20 @@ void hw_hdma_cmd(byte c)
 	addr sa;
 	int da;
 
-	/* Begin or cancel HDMA */
-	if ((hw.hdma|c) & 0x80)
+	/* Cancel active HDMA */
+	if ((hw.hdma & 0x80) && !(c & 0x80))
+	{
+		hw.hdma = 0;
+		R_HDMA5 |= 0x80;
+		return;
+	}
+	/* Begin H-Blank DMA (transfers first 16-byte block immediately if already in Mode 0) */
+	if (c & 0x80)
 	{
 		hw.hdma = c;
 		R_HDMA5 = c & 0x7f;
+		if ((R_LCDC & 0x80) && (R_STAT & 3) == 0 && R_LY < 144)
+			hw_hdma();
 		return;
 	}
 	

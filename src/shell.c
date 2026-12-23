@@ -21,7 +21,7 @@ const char *fd_audio_text(void) {
     return names[fd_sound()];
 }
 uint32_t best[GAMES];
-static int stat_value, clock_ui, record;
+static int stat_value, clock_ui, record, saved_vol=2, vol_hud;
 static char stat_name[14];
 static uint32_t seed;
 static unsigned start_key;
@@ -61,6 +61,22 @@ void update(unsigned p,unsigned held) {
     start_key &= held & ~p;
     if(p&END) { leave=1; return; }
     if(p&K0) show_fps=!show_fps;
+    if(vol_hud>0) vol_hud--;
+    if(p&VOL_UP) {
+        if(volume<4) volume++;
+        saved_vol=volume;
+        vol_hud=HZ*2;
+        sound(620+volume*45,55);
+    } else if(p&VOL_DN) {
+        if(volume>0) volume--;
+        if(volume>0) { saved_vol=volume; sound(540+volume*40,55); }
+        else silence();
+        vol_hud=HZ*2;
+    } else if(p&MUTE) {
+        if(volume>0) { saved_vol=volume; volume=0; silence(); }
+        else { volume=saved_vol>0?saved_vol:2; sound(660,65); }
+        vol_hud=HZ*2;
+    }
     if(mode==LOBBY) {
         if(p&STAR) leave=1;
         else if(p&HASH) mode=OPTIONS;
@@ -323,5 +339,15 @@ void render(void) {
         int x=mode==LOBBY?233:196;
         rect(x-18,7,37,13,NIGHT);
         center(x,10,buf,1,MINT);
+    }
+    if(vol_hud>0 && mode!=LOAD_FD && mode!=LOAD_GBC) {
+        rect(116,5,88,16,NIGHT);
+        frame(116,5,88,16,volume?MINT:RED);
+        if(!volume) {
+            center(160,10,"MUTE",1,RED);
+        } else {
+            label(122,10,"VOL",1,WHITE);
+            for(int j=0;j<4;j++) rect(145+j*14,9,11,8,j<volume?MINT:GRID);
+        }
     }
 }

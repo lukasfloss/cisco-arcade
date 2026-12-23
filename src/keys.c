@@ -2,11 +2,14 @@
 unsigned keymask(unsigned code) {
     if(code>=0x201 && code<=0x20c)return 1u<<(code-0x201);
     switch(code){
+        case 0x21e:return VOL_UP;
+        case 0x21f:return VOL_DN;
         case 0x220:return UP;
         case 0x221:return ACT;
         case 0x222:return DOWN;
         case 0x223:return LEFT;
         case 0x224:return RIGHT;
+        case 0x22a:return MUTE;
         case 0x20d:return STAR;
         case 0x22b:return END;
         default:return 0;
