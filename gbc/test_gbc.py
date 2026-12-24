@@ -10,6 +10,7 @@ qemu-arm to prove:
 from pathlib import Path
 import lzma
 import os
+import struct
 import subprocess as sp
 import sys
 import tempfile
@@ -83,14 +84,20 @@ with tempfile.TemporaryDirectory() as td:
     env["GBC_SAVEDIR"] = str(d)
     env["GBC_KEYS"] = "/dev/null"
 
-    # Boot 1: load rom.gbc.xz, render 8 frames, save SRAM (counter=1) + RTC
-    r1 = sp.run([qemu, "-cpu", "arm1136", str(gbc_bin), "--vol=0", "--frames=8"],
+    # Boot 1: load rom.gbc.xz with --save containing a dot, render 8 frames, save SRAM (counter=1) + RTC
+    # Also send '#' (0x20c) via keys file to test PackBits-RLE save state (.st) creation.
+    kfile = d / "keys.bin"
+    kfile.write_bytes(struct.pack("<IIHHiIIHHi", 0, 0, 1, 0x20c, 1, 0, 0, 1, 0x20c, 0))
+    env["GBC_KEYS"] = str(kfile)
+    r1 = sp.run([qemu, "-cpu", "arm1136", str(gbc_bin), "--vol=0", "--save=dr.test", "--frames=8"],
                 env=env, timeout=20)
     assert r1.returncode == 0, f"Run 1 failed: {r1.returncode}"
-    sav = d / "rom.sav"
-    rtc = d / "rom.rtc"
-    assert sav.exists() and sav.stat().st_size == 32768, "Missing/bad 32 KiB rom.sav"
-    assert rtc.exists() and rtc.stat().st_size > 0, "Missing rom.rtc"
+    sav = d / "dr.test.sav"
+    rtc = d / "dr.test.rtc"
+    st  = d / "dr.test.st"
+    assert sav.exists() and sav.stat().st_size == 32768, "Missing/bad 32 KiB dr.test.sav"
+    assert rtc.exists() and rtc.stat().st_size > 0, "Missing dr.test.rtc"
+    assert st.exists() and st.read_bytes()[:4] == b"GS1\x00", "Missing/bad RLE save state dr.test.st"
     data1 = sav.read_bytes()
     assert data1[:5] == b"SAVE\x01", f"Unexpected SRAM boot 1: {data1[:8]!r}"
 
@@ -100,11 +107,38 @@ with tempfile.TemporaryDirectory() as td:
     b, g, r, a = raw[off], raw[off + 1], raw[off + 2], raw[off + 3]
     assert a == 255 and g > 180 and b > 160 and r < 80, f"Unexpected CGB color: RGBA=({r},{g},{b},{a})"
 
-    # Boot 2: reload rom.sav (counter 1 -> 2) and persist again
-    r2 = sp.run([qemu, "-cpu", "arm1136", str(gbc_bin), "--vol=0", "--frames=6"],
+    # Verify sidebars are 100% clean (pure 0x080f20, no drawn touch buttons)
+    want_bg = bytes([0x20, 0x0f, 0x08, 0xff])
+    for y in (60, 150, 240, 380):
+        for x in (20, 60, 580, 620):
+            o = (y * 640 + x) * 4
+            assert raw[o:o+4] == want_bg, f"Unexpected sidebar pixel at ({x},{y}): {raw[o:o+4].hex()}"
+
+    # Seed a known RTC value (carry=0, stop=0, day=7, hour=11, min=22, sec=33, tick=0)
+    rtc.write_text("0 0 7 11 22 33 00\n0\n")
+    kfile.write_bytes(b"")
+
+    # Boot 2: reload dr.test.sav (counter 1 -> 2) and reload RTC, verify persistence
+    r2 = sp.run([qemu, "-cpu", "arm1136", str(gbc_bin), "--vol=0", "--save=dr.test", "--frames=6"],
                 env=env, timeout=20)
     assert r2.returncode == 0, f"Run 2 failed: {r2.returncode}"
     data2 = sav.read_bytes()
     assert data2[:5] == b"SAVE\x02", f"SRAM reload failed: {data2[:8]!r}"
+    rtc_parts = rtc.read_text().strip().split()
+    assert len(rtc_parts) >= 4 and rtc_parts[2] == "7" and rtc_parts[3] == "11", f"RTC reload failed: {rtc_parts!r}"
 
-print("PASS GBC .gbc.xz load, 3x CGB color render, 32 KiB SRAM + RTC save/reload on ARM1136")
+    # Boot 3: press '1' (0x202) to load the RLE save state from Boot 1 (restores counter=1)
+    kfile.write_bytes(struct.pack("<IIHHiIIHHi", 0, 0, 1, 0x202, 1, 0, 0, 1, 0x202, 0))
+    r3 = sp.run([qemu, "-cpu", "arm1136", str(gbc_bin), "--vol=0", "--save=dr.test", "--frames=6"],
+                env=env, timeout=20)
+    assert r3.returncode == 0, f"Run 3 (save state load) failed: {r3.returncode}"
+    assert sav.read_bytes()[:5] == b"SAVE\x01", "Save state load did not restore Boot-1 SRAM"
+
+    # Boot 4: verify corrupted/truncated ROM fails cleanly without crashing
+    bad_rom = d / "tiny.gbc"
+    bad_rom.write_bytes(b"BAD")
+    r4 = sp.run([qemu, "-cpu", "arm1136", str(gbc_bin), "--vol=0", "--frames=2", str(bad_rom)],
+                env=env, timeout=10)
+    assert r4.returncode == 11, f"Expected exit 11 on truncated ROM, got {r4.returncode}"
+
+print("PASS GBC .gbc.xz load, 3x CGB render, clean borders, SRAM + RTC + SaveState + bad-ROM guard on ARM1136")

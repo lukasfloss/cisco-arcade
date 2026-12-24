@@ -38,16 +38,17 @@ python3 -IB "$root/tools/frames.py"
 "$cc" "${flags[@]}" -DLAB "${full[@]}" -o lab
 python3 -IB "$root/tests/phone.py" ./lab
 python3 -IB "$root/tests/handoff.py" ./lab
-mkdir cisco-arcade
-install -m 755 arcade cisco-arcade/arcade
-install -m 644 "$sysroot/usr/share/doc/musl-dev/copyright" cisco-arcade/MUSL.txt
-install -m 644 "$root/README.md" cisco-arcade/README.md
-(cd cisco-arcade && sha256sum arcade MUSL.txt README.md > SHA256SUMS)
-chmod 755 cisco-arcade
-chmod 644 cisco-arcade/SHA256SUMS
+mkdir cp9971-arcade
+install -m 755 arcade cp9971-arcade/arcade
+install -m 644 "$root/LICENSE" cp9971-arcade/LICENSE
+install -m 644 "$sysroot/usr/share/doc/musl-dev/copyright" cp9971-arcade/MUSL.txt
+install -m 644 "$root/README.md" cp9971-arcade/README.md
+(cd cp9971-arcade && sha256sum arcade LICENSE MUSL.txt README.md > SHA256SUMS)
+chmod 755 cp9971-arcade
+chmod 644 cp9971-arcade/SHA256SUMS
 tar --format=ustar --sort=name --mtime="@$SOURCE_DATE_EPOCH" --owner=0 --group=0 --numeric-owner \
-    -cf - cisco-arcade | gzip -n -9 > cisco-arcade-armv6.tar.gz
-sha256sum cisco-arcade-armv6.tar.gz arcade > SHA256SUMS
-install -m 644 menue.png spiele.png optionen.png freedoom.png SHA256SUMS cisco-arcade-armv6.tar.gz "$out"
+    -cf - cp9971-arcade | gzip -n -9 > cp9971-arcade-armv6.tar.gz
+sha256sum cp9971-arcade-armv6.tar.gz arcade > SHA256SUMS
+install -m 644 menue.png spiele.png optionen.png freedoom.png SHA256SUMS cp9971-arcade-armv6.tar.gz "$out"
 install -m 755 arcade "$out/arcade"
 cat SHA256SUMS

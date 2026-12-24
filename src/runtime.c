@@ -5,6 +5,7 @@
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <sys/file.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -59,6 +60,14 @@ static int open_keys(void) {
     if(fd>=0 && grab(fd,1)<0){ close(fd); return -1; }
     return fd;
 }
+static const char *ensure_rundir(void) {
+    static const char *dir = "/tmp/cp9971-arcade";
+    struct stat st;
+    if (mkdir(dir, 0700) != 0 && errno != EEXIST) return NULL;
+    if (lstat(dir, &st) != 0 || !S_ISDIR(st.st_mode) || st.st_uid != geteuid()) return NULL;
+    if ((st.st_mode & 0777) != 0700 && chmod(dir, 0700) != 0) return NULL;
+    return dir;
+}
 static int launch_gbc(int audio, int gbc_idx) {
     const char *env_bin = getenv("GBC_BIN");
     const char *bin = (env_bin && *env_bin) ? env_bin : "/mnt/flash2/gb/gbc";
@@ -66,8 +75,8 @@ static int launch_gbc(int audio, int gbc_idx) {
     const char *env_dir = getenv("GBC_SAVEDIR");
     const char *dir = (env_dir && *env_dir) ? env_dir : "/mnt/flash2/gb";
     const GbcTitle *gt = &gbc_titles[gbc_idx];
-    char rom_path[128], vol_arg[24], save_arg[48];
-    snprintf(rom_path, sizeof rom_path, "%s/%s", dir, gt->file);
+    char rom_path[256], vol_arg[24], save_arg[72];
+    if ((size_t)snprintf(rom_path, sizeof rom_path, "%s/%s", dir, gt->file) >= sizeof rom_path) return 10;
     if (access(rom_path, R_OK) != 0) return 10;
     snprintf(vol_arg, sizeof vol_arg, "--vol=%d", (audio && volume > 0) ? volume : 0);
     snprintf(save_arg, sizeof save_arg, "--save=%s", gt->save);
@@ -94,18 +103,42 @@ static int launch_gbc(int audio, int gbc_idx) {
     }
 }
 static void write_doom_opts(void) {
-    FILE *f = fopen("/tmp/doom-opts", "w");
-    if (!f) return;
-    fprintf(f, "warp=%d\nskill=%d\nvol=%d\n", doom_map, doom_skill, has_audio ? volume : 0);
-    fclose(f);
+    const char *rdir = ensure_rundir();
+    if (!rdir) return;
+    char path[128];
+    snprintf(path, sizeof path, "%s/doom-opts", rdir);
+    unlink(path);
+    int fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
+    if (fd < 0) return;
+    dprintf(fd, "warp=%d\nskill=%d\nvol=%d\n", doom_map, doom_skill, has_audio ? volume : 0);
+    close(fd);
 }
-static void sync_vol_back(void) {
-    FILE *f = fopen("/tmp/arcade.vol", "r");
-    if (!f) return;
-    int v = -1;
-    if (fscanf(f, "%d", &v) == 1 && v >= 0 && v <= 4) volume = v;
-    fclose(f);
-    unlink("/tmp/arcade.vol");
+static void clear_vol_sync(void) {
+    const char *rdir = ensure_rundir();
+    if (!rdir) return;
+    char path[128];
+    snprintf(path, sizeof path, "%s/arcade.vol", rdir);
+    unlink(path);
+}
+static void sync_vol_back(int audio) {
+    const char *rdir = ensure_rundir();
+    if (!rdir) return;
+    char path[128];
+    snprintf(path, sizeof path, "%s/arcade.vol", rdir);
+    int fd = open(path, O_RDONLY | O_NOFOLLOW);
+    if (fd >= 0) {
+        if (audio) {
+            char buf[16];
+            ssize_t n = read(fd, buf, sizeof(buf) - 1);
+            if (n > 0) {
+                buf[n] = '\0';
+                int v = -1;
+                if (sscanf(buf, "%d", &v) == 1 && v >= 0 && v <= 4) volume = v;
+            }
+        }
+        close(fd);
+    }
+    unlink(path);
 }
 static int run(uint32_t *target,int keys,int audio,int guard) {
     Input in={0};
@@ -147,7 +180,7 @@ static int run(uint32_t *target,int keys,int audio,int guard) {
         hw_led_mute(volume==0);
         if(mode!=before) {
             if(mode==SYSINFO) hw_sysinfo_refresh();
-            if(mode==SUMMARY) hw_led_event(won ? HW_EVT_WIN : HW_EVT_LOSE);
+            if(mode==SUMMARY) hw_led_event(record ? HW_EVT_RECORD : (won ? HW_EVT_WIN : HW_EVT_LOSE));
             else if(mode==LOBBY || mode==PLAY) hw_led_event(HW_EVT_NONE);
         }
         if(mode==LOAD_GBC) {
@@ -159,10 +192,10 @@ static int run(uint32_t *target,int keys,int audio,int guard) {
             hw_close();
             grab(keys,0);
             close(keys);
-            unlink("/tmp/arcade.vol");
+            clear_vol_sync();
             gbc_result=launch_gbc(audio, is_gbc(chosen) ? chosen - GBC_FIRST : 0);
             if(stopped)break;
-            sync_vol_back();
+            sync_vol_back(audio);
             keys=open_keys();
             if(keys<0){rc=4;break;}
             touch_open(&ts);
@@ -184,11 +217,11 @@ static int run(uint32_t *target,int keys,int audio,int guard) {
             hw_close();
             grab(keys,0);
             close(keys);
-            unlink("/tmp/arcade.vol");
+            clear_vol_sync();
             write_doom_opts();
             fd_result=launch_freedoom(guard,fd_sound());
             if(stopped)break;
-            sync_vol_back();
+            sync_vol_back(audio);
             keys=open_keys();
             if(keys<0){rc=4;break;}
             touch_open(&ts);

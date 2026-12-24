@@ -128,14 +128,16 @@ def check(root, case):
     fb.write_bytes(baseline)
     os.mkfifo(root / "lab.keys")
     args = ["--sound"] if case in ("music", "sound") else []
+    env = os.environ.copy()
+    env["GBC_SAVEDIR"] = str(root)
     with (root / "lab.keys").open("r+b", buffering=0) as keys:
         if case != "missing":
             with (root / "guard").open("wb") as guard:
                 fcntl.flock(guard, fcntl.LOCK_EX)
                 # Independent launch during the original game's loading delay.
-                assert sp.run(qemu + [lab], cwd=root, timeout=3).returncode == 4
+                assert sp.run(qemu + [lab], cwd=root, env=env, timeout=3).returncode == 4
                 assert fb.read_bytes() == baseline and not locked(keys)
-        app = sp.Popen(qemu + [lab] + args, cwd=root)
+        app = sp.Popen(qemu + [lab] + args, cwd=root, env=env)
         try:
             def arcade():
                 return fb.read_bytes()[3::4] == b"\xff" * (640*480) and locked(keys)

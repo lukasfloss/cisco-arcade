@@ -5,12 +5,12 @@
 #include <unistd.h>
 
 #define BASE "http://127.0.0.1:8096/"
-#define MENU "<CiscoIPPhoneMenu><Title>Cisco Arcade</Title>" \
+#define MENU "<CiscoIPPhoneMenu><Title>CP-9971 Arcade</Title>" \
     "<MenuItem><Name>Mit Ton</Name><URL>" BASE "sound</URL></MenuItem>" \
     "<MenuItem><Name>Ohne Ton</Name><URL>" BASE "silent</URL></MenuItem>" \
     "<MenuItem><Name>Ton stoppen</Name><URL>" BASE "stop</URL></MenuItem>" \
     "</CiscoIPPhoneMenu>"
-#define PLAY "<CiscoIPPhoneText appId=\"CiscoArcade\" onAppClosed=\"RTPRx:Stop\"><Title>Cisco Arcade</Title><Text>Arcade startet</Text>" \
+#define PLAY "<CiscoIPPhoneText appId=\"CP9971Arcade\" onAppClosed=\"RTPRx:Stop\"><Title>CP-9971 Arcade</Title><Text>Arcade startet</Text>" \
     "<Prompt>Roter Hoerer zum Beenden</Prompt></CiscoIPPhoneText>"
 #define EXEC(x) "<CiscoIPPhoneExecute><ExecuteItem URL=\"" x "\"/></CiscoIPPhoneExecute>"
 static const char xml[]="<?xml version=\"1.0\" encoding=\"UTF-8\"?>";

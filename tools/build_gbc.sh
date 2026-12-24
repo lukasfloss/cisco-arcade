@@ -34,4 +34,6 @@ arm-linux-gnueabi-size gbc
 echo "PASS static ARMv6 GBC executable built twice, byte-identical"
 python3 -IB "$root/gbc/test_gbc.py" "$work/gbc"
 install -m 755 gbc "$out/gbc"
+install -m 644 "$root/gbc/core/COPYING" "$out/GBC-GPL-2.0.txt"
+install -m 644 "$root/LICENSE" "$out/LICENSE"
 (cd "$out" && sha256sum gbc)

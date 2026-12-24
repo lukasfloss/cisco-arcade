@@ -1,6 +1,12 @@
 
 
 
+/*
+ * Modified 2026-12-23 by Lukas Floss (derived from rofl0r/gnuboy):
+ *   - Default syncrtc = 0 for offline embedded CP-9971 targets without NTP.
+ * Licensed under GNU GPL v2 (see COPYING).
+ */
+
 #include <stdio.h>
 #include <time.h>
 

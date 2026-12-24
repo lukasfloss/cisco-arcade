@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// CP-9971 platform backend for gnuboy (Copyright 2026 Lukas Floss).
+// Linked against gnuboy (GPL-2.0, see gbc/core/COPYING).
 #define _GNU_SOURCE
 #include <arpa/inet.h>
 #include <errno.h>
@@ -593,8 +596,18 @@ void kb_init(void) {
     const char *env_k = getenv("GBC_KEYS");
     const char *path = (env_k && *env_k) ? env_k : "/dev/input/keypad0";
     key_fd = open(path, O_RDONLY | O_NONBLOCK);
-    if (key_fd >= 0 && !(env_k && *env_k)) {
-        if (ioctl(key_fd, 0x40044590, (void *)1) == 0) key_grabbed = 1;
+    if (key_fd < 0) {
+        fprintf(stderr, "cannot open keypad %s\n", path);
+        vid_close();
+        exit(4);
+    }
+    if (!(env_k && *env_k)) {
+        if (ioctl(key_fd, 0x40044590, (void *)1) != 0) {
+            fprintf(stderr, "cannot grab keypad %s\n", path);
+            vid_close();
+            exit(4);
+        }
+        key_grabbed = 1;
     }
     const char *env_h = getenv("GBC_HOOK");
     const char *hpath = (env_h && *env_h) ? env_h : ((env_k && *env_k) ? NULL : "/dev/input/hookswitch0");
@@ -822,13 +835,19 @@ int main(int argc, char **argv) {
 
     static char derived[64];
     if (!save_name || !*save_name) {
+        static const char *const exts[] = { ".gbc.xz", ".gbc.gz", ".gbc", ".gb.xz", ".gb.gz", ".gb" };
         const char *bn = strrchr(rom_arg, '/');
         bn = bn ? bn + 1 : rom_arg;
-        size_t len = 0;
-        while (bn[len] && bn[len] != '.' && len < sizeof(derived) - 1) {
-            derived[len] = bn[len];
-            len++;
+        size_t len = strlen(bn);
+        for (size_t e = 0; e < sizeof(exts)/sizeof(exts[0]); e++) {
+            size_t el = strlen(exts[e]);
+            if (len > el && strcasecmp(bn + len - el, exts[e]) == 0) {
+                len -= el;
+                break;
+            }
         }
+        if (len >= sizeof(derived)) len = sizeof(derived) - 1;
+        memcpy(derived, bn, len);
         derived[len] = '\0';
         save_name = len ? derived : "rom";
     }
@@ -856,10 +875,21 @@ int main(int argc, char **argv) {
     emu_reset();
     emu_run();
 
-    persist_saves(1);
+    // Save once cleanly; atexit(cleanup) inside loader.c also guards abnormal exits.
     if (!getenv("GBC_FB")) {
-        FILE *vf = fopen("/tmp/arcade.vol", "w");
-        if (vf) { fprintf(vf, "%d\n", vol_level); fclose(vf); }
+        const char *rdir = "/tmp/cp9971-arcade";
+        struct stat st;
+        if ((mkdir(rdir, 0700) == 0 || errno == EEXIST) &&
+            lstat(rdir, &st) == 0 && S_ISDIR(st.st_mode) && st.st_uid == geteuid()) {
+            char vpath[128];
+            snprintf(vpath, sizeof vpath, "%s/arcade.vol", rdir);
+            unlink(vpath);
+            int vfd = open(vpath, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
+            if (vfd >= 0) {
+                dprintf(vfd, "%d\n", vol_level);
+                close(vfd);
+            }
+        }
     }
     vid_close();
     pcm_close();

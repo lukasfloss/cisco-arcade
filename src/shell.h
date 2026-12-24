@@ -9,7 +9,7 @@ enum { GBC_MAX=8, FREEDOOM=GAMES, GBC_FIRST=GAMES+1, DIGIT=1<<13 };
 typedef struct {
     char name[14];
     char file[64];
-    char save[48];
+    char save[56];
     char subtitle[24];
     int color;
 } GbcTitle;
@@ -39,7 +39,7 @@ static inline int fd_sound(void){ return has_audio && volume ? fd_audio : FD_SIL
 const char *fd_audio_text(void);
 void skyline(int x,int y,unsigned timer);
 extern enum Mode mode;
-extern int chosen, won, leave, fps, show_fps, storage_error;
+extern int chosen, won, record, leave, fps, show_fps, storage_error;
 extern uint32_t best[GAMES];
 void clip_game(int enabled);
 void init_arcade(unsigned seed);

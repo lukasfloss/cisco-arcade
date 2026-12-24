@@ -22,15 +22,19 @@ SOFTWARE.
 
 ---
 
-Third-Party Components and Component Licensing:
+Component & Third-Party Licensing:
 
-- `src/`, `tests/`, `tools/`, `deploy/`, `doom-patch/`:
+- `src/`, `tests/`, `tools/`, `deploy/`, `docs/`, `gbc/test_gbc.py`:
   Licensed under the MIT License above.
 
 - `gbc/core/` and `gbc/cp9971_sys.c`:
-  Based on / linked against gnuboy, which is licensed under the GNU General
-  Public License v2.0 (GPL-2.0). See `gbc/core/COPYING` for the full license
-  text. Any compiled `gbc` binary is distributed under GPL-2.0.
+  Derived from and linked against gnuboy (https://github.com/rofl0r/gnuboy),
+  licensed under the GNU General Public License v2.0 (GPL-2.0-only).
+  See `gbc/core/COPYING` for the full GPL-2.0 license text. Any compiled `gbc`
+  binary is distributed under GPL-2.0-only.
+  Within `gbc/core/`:
+  - `miniz.h`, `miniz_tinfl.c`: Rich Geldreich / miniz (MIT License / Public Domain).
+  - `inflate.c`, `inflate.h`: Public Domain inflate implementation bundled with gnuboy.
 
 - `gbc/core/xz/`:
-  XZ Embedded by Lasse Collin, placed in the Public Domain.
+  XZ Embedded by Lasse Collin and Igor Pavlov, placed in the Public Domain.

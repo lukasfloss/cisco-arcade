@@ -1,6 +1,7 @@
 #include "shell.h"
 #include <ctype.h>
 #include <dirent.h>
+#include <sys/stat.h>
 
 const Game *const games[GAMES] = {
     &snake,&rally,&blocks,&mines,&merge,&tones,&bricks,&orbit,
@@ -10,16 +11,30 @@ const Game *const games[GAMES] = {
 GbcTitle gbc_titles[GBC_MAX];
 int gbc_count = 0;
 
-static int has_ci_suffix(const char *s, const char *suf) {
-    size_t ls = strlen(s), lf = strlen(suf);
-    if (ls <= lf) return 0;
-    const char *p = s + (ls - lf);
-    for (size_t i = 0; i < lf; i++)
-        if (tolower((unsigned char)p[i]) != tolower((unsigned char)suf[i])) return 0;
-    return 1;
+static size_t rom_ext_len(const char *s, int *is_cgb) {
+    static const struct { const char *suf; int cgb; } exts[] = {
+        {".gbc.xz", 1}, {".gbc.gz", 1}, {".gbc", 1},
+        {".gb.xz",  0}, {".gb.gz",  0}, {".gb",  0},
+    };
+    size_t ls = strlen(s);
+    for (size_t e = 0; e < sizeof(exts)/sizeof(exts[0]); e++) {
+        size_t lf = strlen(exts[e].suf);
+        if (ls <= lf) continue;
+        const char *p = s + (ls - lf);
+        int match = 1;
+        for (size_t i = 0; i < lf; i++) {
+            if (tolower((unsigned char)p[i]) != exts[e].suf[i]) { match = 0; break; }
+        }
+        if (match) {
+            if (is_cgb) *is_cgb = exts[e].cgb;
+            return lf;
+        }
+    }
+    return 0;
 }
-static int cmp_gbc(const void *a, const void *b) {
-    return strcmp(((const GbcTitle *)a)->file, ((const GbcTitle *)b)->file);
+typedef struct { char file[64]; int is_cgb; size_t ext_len; } RomEntry;
+static int cmp_rom_entry(const void *a, const void *b) {
+    return strcmp(((const RomEntry *)a)->file, ((const RomEntry *)b)->file);
 }
 void gbc_scan_roms(const char *dir) {
     static const int palette[GBC_MAX] = { CYAN, RED, GOLD, LILAC, MINT, ORANGE, BLUE, PINK };
@@ -27,27 +42,67 @@ void gbc_scan_roms(const char *dir) {
     if (!dir || !*dir) return;
     DIR *d = opendir(dir);
     if (!d) return;
+    RomEntry found[64];
+    int nfound = 0;
     struct dirent *de;
-    while ((de = readdir(d)) != NULL && gbc_count < GBC_MAX) {
+    while ((de = readdir(d)) != NULL && nfound < 64) {
         const char *fn = de->d_name;
         size_t flen = strlen(fn);
-        if (fn[0] == '.' || flen >= sizeof(gbc_titles[0].file)) continue;
-        int is_cgb = has_ci_suffix(fn, ".gbc.xz") || has_ci_suffix(fn, ".gbc.gz") || has_ci_suffix(fn, ".gbc");
-        int is_dmg = !is_cgb && (has_ci_suffix(fn, ".gb.xz") || has_ci_suffix(fn, ".gb.gz") || has_ci_suffix(fn, ".gb"));
-        if (!is_cgb && !is_dmg) continue;
+        if (fn[0] == '.' || flen >= sizeof(found[0].file)) continue;
+        int is_cgb = 0;
+        size_t elen = rom_ext_len(fn, &is_cgb);
+        if (!elen) continue;
+        // Skip directories and symlinks; accept regular files only.
+        char full[320];
+        if ((size_t)snprintf(full, sizeof full, "%s/%s", dir, fn) >= sizeof full) continue;
+        struct stat st;
+        if (lstat(full, &st) != 0 || !S_ISREG(st.st_mode)) continue;
+        memcpy(found[nfound].file, fn, flen + 1);
+        found[nfound].is_cgb = is_cgb;
+        found[nfound].ext_len = elen;
+        nfound++;
+    }
+    closedir(d);
+    if (nfound > 1) qsort(found, (size_t)nfound, sizeof(RomEntry), cmp_rom_entry);
+    int take = nfound < GBC_MAX ? nfound : GBC_MAX;
+    for (int idx = 0; idx < take; idx++) {
         GbcTitle *t = &gbc_titles[gbc_count++];
         memset(t, 0, sizeof *t);
+        const char *fn = found[idx].file;
+        size_t flen = strlen(fn);
         memcpy(t->file, fn, flen + 1);
+        size_t stem = flen - found[idx].ext_len;
+        // Build safe save stem (preserve existing simple stems; strip path/control chars)
         size_t sl = 0;
-        while (fn[sl] && fn[sl] != '.' && sl < sizeof(t->save) - 1) {
-            t->save[sl] = fn[sl];
-            sl++;
-        }
-        t->save[sl] = '\0';
-        size_t nl = 0;
-        for (size_t i = 0; i < sl && nl < 12; i++) {
+        for (size_t i = 0; i < stem && sl < sizeof(t->save) - 5; i++) {
             unsigned char ch = (unsigned char)fn[i];
-            if (ch == '_' || ch == '-') t->name[nl++] = ' ';
+            if (ch == '/' || ch == '\\' || ch < 32 || ch == 127) continue;
+            t->save[sl++] = (char)ch;
+        }
+        while (sl > 0 && (t->save[sl - 1] == ' ' || t->save[sl - 1] == '.')) sl--;
+        t->save[sl] = '\0';
+        if (!sl) {
+            t->save[0] = 'r'; t->save[1] = 'o'; t->save[2] = 'm';
+            t->save[3] = (char)('0' + (gbc_count & 15)); t->save[4] = '\0';
+            sl = 4;
+        }
+        // Disambiguate colliding save stems (e.g. game.gb and game.gbc)
+        for (int dup = 2; dup <= 16; dup++) {
+            int clash = 0;
+            for (int prev = 0; prev < gbc_count - 1; prev++) {
+                if (strcmp(gbc_titles[prev].save, t->save) == 0) { clash = 1; break; }
+            }
+            if (!clash) break;
+            size_t base = sl;
+            if (base > sizeof(t->save) - 4) base = sizeof(t->save) - 4;
+            t->save[base] = '_';
+            t->save[base + 1] = (char)('0' + (dup % 10));
+            t->save[base + 2] = '\0';
+        }
+        size_t nl = 0;
+        for (size_t i = 0; i < stem && nl < 12; i++) {
+            unsigned char ch = (unsigned char)fn[i];
+            if (ch == '_' || ch == '-' || ch == '.') t->name[nl++] = ' ';
             else if (isalnum(ch) || ch == ' ') t->name[nl++] = (char)toupper(ch);
         }
         while (nl > 0 && t->name[nl - 1] == ' ') nl--;
@@ -56,14 +111,12 @@ void gbc_scan_roms(const char *dir) {
             t->name[0] = 'R'; t->name[1] = 'O'; t->name[2] = 'M'; t->name[3] = ' ';
             t->name[4] = (char)('0' + (gbc_count & 15)); t->name[5] = '\0';
         }
-        snprintf(t->subtitle, sizeof t->subtitle, "%s", is_cgb ? "GBC ROM + .SAV" : "GB ROM + .SAV");
+        snprintf(t->subtitle, sizeof t->subtitle, "%s", found[idx].is_cgb ? "GBC ROM + .SAV" : "GB ROM + .SAV");
+        t->color = palette[idx % GBC_MAX];
     }
-    closedir(d);
-    if (gbc_count > 1) qsort(gbc_titles, (size_t)gbc_count, sizeof(GbcTitle), cmp_gbc);
-    for (int i = 0; i < gbc_count; i++) gbc_titles[i].color = palette[i % GBC_MAX];
 }
 enum Mode mode;
-int chosen, won, leave, fps, show_fps, volume=2, storage_error;
+int chosen, won, record, leave, fps, show_fps, volume=2, storage_error;
 int score, ticks, fd_audio, has_audio, gbc_result;
 int doom_map=1, doom_skill=2, mine_flag_mode, hook_paused;
 uint32_t sys_flash_kb, sys_ram_kb, sys_uptime_s;
@@ -78,7 +131,7 @@ const char *fd_audio_text(void) {
     return names[fd_sound()];
 }
 uint32_t best[GAMES];
-static int stat_value, clock_ui, record, saved_vol=2, vol_hud, opt_row;
+static int stat_value, clock_ui, saved_vol=2, vol_hud, opt_row;
 static char stat_name[14];
 static uint32_t seed;
 static unsigned start_key;
@@ -397,12 +450,12 @@ static void options(void) {
     label(38,65,"LAUTSTAERKE",1,opt_row==0?WHITE:CYAN);
     for(int j=0;j<4;j++) rect(160+j*29,63,25,12,j<volume?MINT:GRID);
     if(!volume) label(278,65,"AUS",1,RED);
-    label(38,88,"DOOM TON",1,opt_row==1?WHITE:CYAN);
+    label(38,88,"FREEDOOM TON",1,opt_row==1?WHITE:CYAN);
     label(160,88,fd_audio_text(),1,has_audio && volume ? WHITE : DIM);
-    label(38,107,"DOOM LEVEL",1,opt_row==2?WHITE:CYAN);
+    label(38,107,"FREEDOOM MAP",1,opt_row==2?WHITE:CYAN);
     snprintf(buf,sizeof buf,"< MAP%02d >",doom_map);
     label(160,107,buf,1,GOLD);
-    label(38,126,"DOOM SKILL",1,opt_row==3?WHITE:CYAN);
+    label(38,126,"FREEDOOM SKL",1,opt_row==3?WHITE:CYAN);
     snprintf(buf,sizeof buf,"< %s >",doom_skill_name());
     label(160,126,buf,1,ORANGE);
     label(38,145,"FPS ANZEIGE",1,opt_row==4?WHITE:CYAN);
@@ -462,7 +515,7 @@ static void external(void) {
     }
     frame(31,40,258,160,mode==LOAD_FD?ORANGE:RED);
     skyline(113,54,clock_ui);
-    center(160,101,"DOOM",2,WHITE);
+    center(160,101,"FREEDOOM",2,WHITE);
     if(mode==LOAD_FD) {
         char dbuf[32];
         snprintf(dbuf,sizeof dbuf,"MAP%02d  %s  %s",doom_map,doom_skill_name(),fd_audio_text());
@@ -488,7 +541,7 @@ void render(void) {
         if(fps>0) snprintf(buf,sizeof buf,"%d FPS",fps);
         else snprintf(buf,sizeof buf,"-- FPS");
         // Keep clear of the phone's loading spinner in the upper right.
-        int x=mode==LOBBY?233:196;
+        int x=mode==LOBBY?258:196;
         rect(x-18,7,37,13,NIGHT);
         center(x,10,buf,1,MINT);
     }

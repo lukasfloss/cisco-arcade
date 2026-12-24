@@ -1,3 +1,9 @@
+/*
+ * Modified 2026-12-23 by Lukas Floss (derived from rofl0r/gnuboy):
+ *   - CGB H-Blank HDMA immediate first 16-byte block transfer in Mode 0
+ *     and HDMA5 bit-7 set on HDMA cancellation (hw_hdma_cmd).
+ * Licensed under GNU GPL v2 (see COPYING).
+ */
 #include <string.h>
 
 

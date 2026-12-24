@@ -1,4 +1,11 @@
 
+/*
+ * Modified 2026-12-24 by Lukas Floss (derived from rofl0r/gnuboy):
+ *   - 4-byte aligned header buffer (un32[1024]) for strict ARMv6 alignment.
+ *   - Header loop limit, offset bounds validation, and fread() return checks
+ *     in loadstate() to guard against corrupted save states.
+ * Licensed under GNU GPL v2 (see COPYING).
+ */
 #include <string.h>
 #include <stdio.h>
 
@@ -147,19 +154,21 @@ struct svar svars[] =
 void loadstate(FILE *f)
 {
 	int i, j;
-	byte buf[4096];
-	un32 (*header)[2] = (un32 (*)[2])buf;
+	un32 buf_u32[1024];
+	byte *buf = (byte *)buf_u32;
+	un32 (*header)[2] = (un32 (*)[2])buf_u32;
 	un32 d;
 	int irl = hw.cgb ? 8 : 2;
 	int vrl = hw.cgb ? 4 : 2;
 	int srl = mbc.ramsize << 1;
 
 	ver = hramofs = hiofs = palofs = oamofs = wavofs = 0;
+	iramblock = vramblock = sramblock = 0;
 
-	fseek(f, 0, SEEK_SET);
-	fread(buf, 4096, 1, f);
+	if (fseek(f, 0, SEEK_SET) != 0 || fread(buf, 4096, 1, f) != 1)
+		return;
 	
-	for (j = 0; header[j][0]; j++)
+	for (j = 0; j < 512 && header[j][0]; j++)
 	{
 		for (i = 0; svars[i].ptr; i++)
 		{
@@ -183,30 +192,32 @@ void loadstate(FILE *f)
 	}
 
 	/* obsolete as of version 0x104 */
-	if (hramofs) memcpy(ram.hi+128, buf+hramofs, 127);
+	if (hramofs > 0 && hramofs + 127 <= 4096) memcpy(ram.hi+128, buf+hramofs, 127);
 	
-	if (hiofs) memcpy(ram.hi, buf+hiofs, sizeof ram.hi);
-	if (palofs) memcpy(lcd.pal, buf+palofs, sizeof lcd.pal);
-	if (oamofs) memcpy(lcd.oam.mem, buf+oamofs, sizeof lcd.oam);
+	if (hiofs > 0 && (size_t)hiofs + sizeof ram.hi <= 4096) memcpy(ram.hi, buf+hiofs, sizeof ram.hi);
+	if (palofs > 0 && (size_t)palofs + sizeof lcd.pal <= 4096) memcpy(lcd.pal, buf+palofs, sizeof lcd.pal);
+	if (oamofs > 0 && (size_t)oamofs + sizeof lcd.oam <= 4096) memcpy(lcd.oam.mem, buf+oamofs, sizeof lcd.oam);
 
-	if (wavofs) memcpy(snd.wave, buf+wavofs, sizeof snd.wave);
+	if (wavofs > 0 && (size_t)wavofs + sizeof snd.wave <= 4096) memcpy(snd.wave, buf+wavofs, sizeof snd.wave);
 	else memcpy(snd.wave, ram.hi+0x30, 16); /* patch data from older files */
 
-	fseek(f, iramblock<<12, SEEK_SET);
-	fread(ram.ibank, 4096, irl, f);
-	
-	fseek(f, vramblock<<12, SEEK_SET);
-	fread(lcd.vbank, 4096, vrl, f);
-	
-	fseek(f, sramblock<<12, SEEK_SET);
-	fread(ram.sbank, 4096, srl, f);
+	if (iramblock >= 1 && iramblock <= 64 && fseek(f, iramblock<<12, SEEK_SET) == 0) {
+		if (fread(ram.ibank, 4096, irl, f) != (size_t)irl) return;
+	}
+	if (vramblock >= 1 && vramblock <= 64 && fseek(f, vramblock<<12, SEEK_SET) == 0) {
+		if (fread(lcd.vbank, 4096, vrl, f) != (size_t)vrl) return;
+	}
+	if (srl > 0 && sramblock >= 1 && sramblock <= 64 && fseek(f, sramblock<<12, SEEK_SET) == 0) {
+		if (fread(ram.sbank, 4096, srl, f) != (size_t)srl) return;
+	}
 }
 
 void savestate(FILE *f)
 {
 	int i;
-	byte buf[4096];
-	un32 (*header)[2] = (un32 (*)[2])buf;
+	un32 buf_u32[1024];
+	byte *buf = (byte *)buf_u32;
+	un32 (*header)[2] = (un32 (*)[2])buf_u32;
 	un32 d = 0;
 	int irl = hw.cgb ? 8 : 2;
 	int vrl = hw.cgb ? 4 : 2;

@@ -1,3 +1,10 @@
+/*
+ * Modified 2026-12-23..2026-12-24 by Lukas Floss (derived from rofl0r/gnuboy):
+ *   - Atomic fsync+rename persistence for SRAM and RTC saves.
+ *   - Bounds checks for compressed signatures, minimum ROM header length (0x150),
+ *     and NUL-terminator allocation in ldup().
+ * Licensed under GNU GPL v2 (see COPYING).
+ */
 #undef _POSIX_C_SOURCE
 #define _POSIX_C_SOURCE 200809L
 #undef _GNU_SOURCE
@@ -289,11 +296,11 @@ static byte *do_unxz(byte *data, int *len) {
 
 static byte *decompress(byte *data, int *len)
 {
-	if (data[0] == 0x1f && data[1] == 0x8b)
+	if (*len >= 2 && data[0] == 0x1f && data[1] == 0x8b)
 		return gunzip(data, len);
-	if (data[0] == 0xFD && !memcmp(data+1, "7zXZ", 4))
+	if (*len >= 6 && data[0] == 0xFD && !memcmp(data+1, "7zXZ", 4))
 		return do_unxz(data, len);
-	if (data[0] == 'P' && !memcmp(data+1, "K\03\04", 3))
+	if (*len >= 4 && data[0] == 'P' && !memcmp(data+1, "K\03\04", 3))
 		return pkunzip(data, len);
 	return data;
 }
@@ -357,6 +364,12 @@ int rom_load()
 	int len = 0, rlen;
 	f = rom_loadfile(romfile, &data, &len);
 	if(!f) return -1;
+	if (len < 0x0150) {
+		loader_set_error("rom file too small (%d bytes)\n", len);
+		free(data);
+		fclose(f);
+		return -1;
+	}
 	header = data;
 
 	memcpy(rom.name, header+0x0134, 16);
@@ -547,8 +560,9 @@ static char *ldup(char *s)
 {
 	int i;
 	char *n, *p;
-	p = n = malloc(strlen(s));
-	for (i = 0; s[i]; i++) if (isalnum(s[i])) *(p++) = tolower(s[i]);
+	p = n = malloc(strlen(s) + 1);
+	if (!n) return NULL;
+	for (i = 0; s[i]; i++) if (isalnum((unsigned char)s[i])) *(p++) = tolower((unsigned char)s[i]);
 	*p = 0;
 	return n;
 }

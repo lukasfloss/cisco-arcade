@@ -1,5 +1,6 @@
 #include "runtime.h"
 #include <assert.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 static void dump(int id){
@@ -173,40 +174,63 @@ static void touch_test(void) {
     assert(tx == 151 && ty == 51);
     assert(touch_parse_ts(&ts20, cs, 3, 550, &tx, &ty) == 0);
     assert(touch_parse_ts(&ts20, cs, 3, 700, &tx, &ty) == 1);
-    // Test dynamic GBC ROM directory scanner with two synthetic filenames
+    // Test dynamic GBC ROM directory scanner:
+    // - >8 ROMs (sorted deterministically, first 8 kept)
+    // - dots in filenames preserved in save stems (no collision)
+    // - identical stem with different extensions disambiguated (_2)
+    // - subdirectories with .gbc suffix and >63-byte filenames ignored
     char rdir[] = "test-roms-XXXXXX";
     assert(mkdtemp(rdir));
-    char rp[128];
-    snprintf(rp, sizeof rp, "%s/beta_run.gb.xz", rdir);
-    FILE *rf = fopen(rp, "wb"); assert(rf); fclose(rf);
-    snprintf(rp, sizeof rp, "%s/alpha_quest.gbc.xz", rdir);
-    rf = fopen(rp, "wb"); assert(rf); fclose(rf);
-    snprintf(rp, sizeof rp, "%s/ignore.txt", rdir);
-    rf = fopen(rp, "wb"); assert(rf); fclose(rf);
+    const char *rfiles[] = {
+        "z_ninth.gbc",
+        "hero.gbc",
+        "hero.gb",
+        "dr.beta.gb.xz",
+        "dr.alpha.gb.xz",
+        "c_tile.gbc.xz",
+        "d_tile.gbc.gz",
+        "e_tile.gb.gz",
+        "f_tile.gbc",
+        "ignore.txt",
+        "this_filename_is_intentionally_longer_than_sixty_three_bytes_rom.gbc",
+    };
+    char rp[256];
+    for (size_t i = 0; i < sizeof(rfiles)/sizeof(rfiles[0]); i++) {
+        snprintf(rp, sizeof rp, "%s/%s", rdir, rfiles[i]);
+        FILE *rf = fopen(rp, "wb"); assert(rf); fclose(rf);
+    }
+    snprintf(rp, sizeof rp, "%s/fake_dir.gbc", rdir);
+    assert(mkdir(rp, 0700) == 0);
     gbc_scan_roms(rdir);
-    assert(gbc_count == 2);
-    assert(strcmp(gbc_titles[0].name, "ALPHA QUEST") == 0 && strcmp(gbc_titles[0].save, "alpha_quest") == 0);
-    assert(strcmp(gbc_titles[1].name, "BETA RUN") == 0 && strcmp(gbc_titles[1].save, "beta_run") == 0);
-    // Test menu taps: start Kabelwurm (slot 3 -> col 0, row 1 -> x=50, y=110)
+    assert(gbc_count == 8);
+    // Alphabetical order: c_tile, d_tile, dr.alpha, dr.beta, e_tile, f_tile, hero.gb, hero.gbc (z_ninth excluded)
+    assert(strcmp(gbc_titles[0].file, "c_tile.gbc.xz") == 0 && strcmp(gbc_titles[0].name, "C TILE") == 0);
+    assert(strcmp(gbc_titles[2].save, "dr.alpha") == 0);
+    assert(strcmp(gbc_titles[3].save, "dr.beta") == 0);
+    assert(strcmp(gbc_titles[6].save, "hero") == 0);
+    assert(strcmp(gbc_titles[7].save, "hero_2") == 0);
+    // Test menu taps with 8 scanned ROMs:
+    // Slot 0 = Freedoom, Slots 1..8 = 8 ROMs on page 1, Slot 9 (page 2 tile 1) = Kabelwurm
     init_arcade(77);
-    touch_tap(50, 110);
-    assert(mode == PLAY && chosen == 0);
-    // Tap pause bar, then resume, then menu bar
-    touch_tap(110, 226); assert(mode == PAUSED);
-    touch_tap(110, 110); assert(mode == PLAY);
-    touch_tap(30, 226);  assert(mode == LOBBY);
-    // Tap next page (right half of < SEITE 1/3 >) -> page 2
-    touch_tap(205, 212); assert(slot_of(chosen) == 9);
-    // Tap prev page -> back to page 1
-    touch_tap(155, 212); assert(slot_of(chosen) == 0);
     // Tap first scanned GBC tile (page 1 tile 2 -> col 1, row 0 -> x=150, y=50)
     touch_tap(150, 50); assert(mode == LOAD_GBC && chosen == GBC_FIRST);
     render();
     mode = LOBBY;
+    // Tap next page (right half of < SEITE 1/3 >) -> page 2 (slot 9 = Kabelwurm)
+    touch_tap(205, 212); assert(slot_of(chosen) == 9);
+    // Tap tile 1 on page 2 -> start Kabelwurm (id=0)
+    touch_tap(50, 50); assert(mode == PLAY && chosen == 0);
+    // Tap pause bar, then resume, then menu bar
+    touch_tap(110, 226); assert(mode == PAUSED);
+    touch_tap(110, 110); assert(mode == PLAY);
+    touch_tap(30, 226);  assert(mode == LOBBY);
+    // Tap prev page -> back to page 1
+    touch_tap(155, 212); assert(slot_of(chosen) == 0);
     // Clean up temporary ROM test directory
-    snprintf(rp, sizeof rp, "%s/beta_run.gb.xz", rdir); unlink(rp);
-    snprintf(rp, sizeof rp, "%s/alpha_quest.gbc.xz", rdir); unlink(rp);
-    snprintf(rp, sizeof rp, "%s/ignore.txt", rdir); unlink(rp);
+    for (size_t i = 0; i < sizeof(rfiles)/sizeof(rfiles[0]); i++) {
+        snprintf(rp, sizeof rp, "%s/%s", rdir, rfiles[i]); unlink(rp);
+    }
+    snprintf(rp, sizeof rp, "%s/fake_dir.gbc", rdir); rmdir(rp);
     rmdir(rdir);
     gbc_count = 0;
     // Tap options, change volume via bar, return

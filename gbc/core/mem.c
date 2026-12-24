@@ -1,5 +1,11 @@
 
 
+/*
+ * Modified 2026-12-23 by Lukas Floss (derived from rofl0r/gnuboy):
+ *   - Preserve MBC5 ROM bank 0 selection instead of remapping to bank 1.
+ * Licensed under GNU GPL v2 (see COPYING).
+ */
+
 #include <stdlib.h>
 
 #include "defs.h"

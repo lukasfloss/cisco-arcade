@@ -161,7 +161,7 @@ static void tile(int local,int slot,unsigned timer) {
     const Game *g=(id==FREEDOOM || is_gbc(id))?NULL:games[id];
     const GbcTitle *gt=is_gbc(id)?&gbc_titles[id-GBC_FIRST]:NULL;
     int accent=g?g->color:(gt?gt->color:ORANGE);
-    const char *name=g?g->name:(gt?gt->name:"DOOM");
+    const char *name=g?g->name:(gt?gt->name:"FREEDOOM");
     unsigned t=selected?timer:0;
     int edge=selected?accent:0x344961;
     rect(x,y+3,96,53,0x040a18);
@@ -220,8 +220,8 @@ void gallery(unsigned timer) {
     rect(11,10,26,9,NIGHT); rect(15,7,18,14,NIGHT);
     rect(14,13,7,2,WHITE); rect(16,11,2,6,WHITE);
     disk(28,15,2,PINK); disk(33,12,2,GOLD);
-    label(47,8,"CISCO",2,WHITE); label(115,8,"ARCADE",2,CYAN);
-    for(int i=0;i<4;i++) rect(193+i*4,18-i*3,3,4+i*3,has_audio && volume>i?MINT:GRID);
+    label(46,8,"CP-9971",2,WHITE); label(138,8,"ARCADE",2,CYAN);
+    for(int i=0;i<4;i++) rect(216+i*4,18-i*3,3,4+i*3,has_audio && volume>i?MINT:GRID);
     int page=slot_of(chosen)/9;
     for(int i=0;i<9;i++)tile(i,page*9+i,timer);
     char buf[32], pbuf[32];
