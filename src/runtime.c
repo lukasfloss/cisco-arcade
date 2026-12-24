@@ -115,6 +115,8 @@ static int run(uint32_t *target,int keys,int audio,int guard) {
     uint32_t next=millis(),sample=next;
     unsigned count=0,tick=0;
     init_arcade(next^(uint32_t)time(NULL));
+    const char *env_gb = getenv("GBC_SAVEDIR");
+    gbc_scan_roms((env_gb && *env_gb) ? env_gb : "/mnt/flash2/gb");
     load_state();
     has_audio=audio;
     hw_led_mute(volume==0);

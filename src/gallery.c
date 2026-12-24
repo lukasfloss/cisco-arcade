@@ -152,7 +152,7 @@ static void art(int id,int x,int y,int c,unsigned tick) {
 // Numbering and focus follow the physical 3 x 3 keypad.
 static void tile(int local,int slot,unsigned timer) {
     int x=9+local%3*103, y=30+local/3*60;
-    if(slot>=TILES) {
+    if(slot>=tiles_total()) {
         rect(x,y,96,53,0x0b1426);
         frame(x,y,96,53,0x1c2b42);
         return;
@@ -172,49 +172,23 @@ static void tile(int local,int slot,unsigned timer) {
     }
     if(id==FREEDOOM)skyline(x+1,y+1,t);
     else if(gt) {
-        int gi=id-GBC_FIRST, bob=(int)(t/10%4); if(bob==3)bob=1;
-        static const int gbg[GBC_COUNT]={0x0e2a45,0x3a1822,0x362a14,0x23173c,0x103032};
+        int gi=(id-GBC_FIRST)%5, bob=(int)(t/10%4); if(bob==3)bob=1;
+        static const int gbg[5]={0x0e2a45,0x3a1822,0x362a14,0x23173c,0x103032};
         rect(x+1,y+1,94,37,gbg[gi]);
         int cx=x+48, cy=y+19;
-        if(gi==0) { // Pokemon: Pokeball + crystal sparkle
-            disk(cx,cy,13,RED);
-            rect(cx-13,cy,27,14,gbg[gi]);
-            disk(cx,cy,13,WHITE);
-            for(int dy=-13;dy<0;dy++) {
-                int w=0; while(w*w+dy*dy<=169) w++;
-                rect(cx-w+1,cy+dy,2*w-1,1,RED);
-            }
-            rect(cx-13,cy-1,27,3,NIGHT);
-            disk(cx,cy,4,NIGHT); disk(cx,cy,2,WHITE);
-            pixel(cx-24,cy-8+bob,CYAN); pixel(cx+24,cy+6-bob,GOLD);
-        } else if(gi==1) { // Mario DX: Question block + red cap/mushroom
-            rect(cx-24,cy-8-bob,16,16,GOLD); frame(cx-24,cy-8-bob,16,16,ORANGE);
-            center(cx-16,cy-4-bob,"?",1,NIGHT);
-            disk(cx+14,cy-3,10,RED); rect(cx+4,cy-1,21,11,gbg[gi]);
-            rect(cx+9,cy-1,11,9,WHITE);
-            disk(cx+10,cy-7,2,WHITE); disk(cx+18,cy-7,2,WHITE);
-            pixel(cx+12,cy+2,NIGHT); pixel(cx+16,cy+2,NIGHT);
-        } else if(gi==2) { // Mario Land 2: 6 Golden Coins
-            for(int i=0;i<3;i++) {
-                int mx=cx-20+i*20, my=cy+(i==1?-bob:bob/2);
-                disk(mx,my,8,GOLD); disk(mx,my,6,ORANGE);
-                rect(mx-1,my-4,3,8,GOLD);
-            }
-        } else if(gi==3) { // Pinball 3D: Table, bumpers, flippers, silver ball
-            frame(cx-26,cy-14,52,28,LILAC);
-            disk(cx-12,cy-6,5,PINK); disk(cx+12,cy-6,5,CYAN);
-            disk(cx,cy-1+bob,4,GOLD);
-            disk(cx-4+bob*3,cy+5-bob,3,WHITE);
-            line(cx-18,cy+9,cx-4,cy+12,MINT);
-            line(cx+18,cy+9,cx+4,cy+12,MINT);
-        } else { // Tetris DX: Colorful falling tetrominoes
-            // L-piece bottom left (orange)
-            block(cx-26,cy+5,ORANGE); block(cx-16,cy+5,ORANGE); block(cx-6,cy+5,ORANGE); block(cx-26,cy-5,ORANGE);
-            // I-bar bottom right (cyan)
-            block(cx+6,cy+5,CYAN); block(cx+16,cy+5,CYAN);
-            // Falling T-piece center (pink/lilac)
-            block(cx-6,cy-15+bob,PINK); block(cx+4,cy-15+bob,PINK); block(cx+14,cy-15+bob,PINK); block(cx+4,cy-5+bob,PINK);
-        }
+        // Generic retro handheld cartridge & mini-console emblem
+        rect(cx-24,cy-12,24,25,PANEL); frame(cx-24,cy-12,24,25,accent);
+        rect(cx-21,cy-9,18,10,NIGHT);
+        rect(cx-19+bob*2,cy-6,4,4,accent);
+        rect(cx-12,cy-5-bob/2,3,3,GOLD);
+        rect(cx-20,cy+4,6,2,WHITE); rect(cx-18,cy+2,2,6,WHITE);
+        disk(cx-8,cy+5,2,PINK); disk(cx-4,cy+3,2,GOLD);
+        // Cartridge badge on the right
+        rect(cx+6,cy-10+bob/2,18,20,accent);
+        rect(cx+9,cy-7+bob/2,12,8,NIGHT);
+        rect(cx+11,cy-5+bob/2,8,2,WHITE);
+        rect(cx+11,cy-2+bob/2,5,1,GOLD);
+        for(int k=0;k<4;k++) rect(cx+8+k*4,cy+7+bob/2,2,3,NIGHT);
     }
     else {
         static const int tones[GAMES]={
@@ -256,7 +230,7 @@ void gallery(unsigned timer) {
     else if(is_gbc(chosen))snprintf(buf,sizeof buf,"%s",gbc_titles[chosen-GBC_FIRST].subtitle);
     else snprintf(buf,sizeof buf,"REKORD  %u",best[chosen]);
     label(9,212,storage_error?"SPEICHERFEHLER":buf,1,storage_error?RED:c);
-    snprintf(pbuf,sizeof pbuf,"< SEITE %d/%d >",page+1,PAGES);
+    snprintf(pbuf,sizeof pbuf,"< SEITE %d/%d >",page+1,pages_total());
     label(147,212,pbuf,1,WHITE);
     rect(245,209,66,13,c);
     center(278,212,"STARTEN",1,NIGHT);

@@ -34,7 +34,7 @@ arm-linux-gnueabi-size arcade
 echo "PASS static ARMv6 executable built twice, byte-identical"
 "$cc" "${flags[@]}" -DTEST "${core[@]}" "$root/tests/check.c" -o tests
 timeout 45 "$QEMU" -cpu arm1136 ./tests
-node "$root/tools/frames.js"
+python3 -IB "$root/tools/frames.py"
 "$cc" "${flags[@]}" -DLAB "${full[@]}" -o lab
 python3 -IB "$root/tests/phone.py" ./lab
 python3 -IB "$root/tests/handoff.py" ./lab

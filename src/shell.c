@@ -1,17 +1,67 @@
 #include "shell.h"
+#include <ctype.h>
+#include <dirent.h>
 
 const Game *const games[GAMES] = {
     &snake,&rally,&blocks,&mines,&merge,&tones,&bricks,&orbit,
     &pacman,&frogger,&sokoban,&racer,&asteroids,&chess,&cables,&pktloss,&helpdesk,
     &ray3d
 };
-const GbcTitle gbc_titles[GBC_COUNT] = {
-    { "POKEMON",      "pokemon.gbc.xz",  "pokemon",  "KRISTALL / GBC + .SAV", CYAN },
-    { "MARIO DX",     "mario_dx.gbc.xz", "mario_dx", "DELUXE / GBC + .SAV",   RED },
-    { "MARIO LAND 2", "mario_2.gb.xz",   "mario_2",  "6 COINS / GB + .SAV",   GOLD },
-    { "PINBALL 3D",   "pinball.gbc.xz",  "pinball",  "THRILLRIDE / GBC",      LILAC },
-    { "TETRIS DX",    "tetris.gbc.xz",   "tetris",   "TETRIS DX / GBC + .SAV",MINT },
-};
+GbcTitle gbc_titles[GBC_MAX];
+int gbc_count = 0;
+
+static int has_ci_suffix(const char *s, const char *suf) {
+    size_t ls = strlen(s), lf = strlen(suf);
+    if (ls <= lf) return 0;
+    const char *p = s + (ls - lf);
+    for (size_t i = 0; i < lf; i++)
+        if (tolower((unsigned char)p[i]) != tolower((unsigned char)suf[i])) return 0;
+    return 1;
+}
+static int cmp_gbc(const void *a, const void *b) {
+    return strcmp(((const GbcTitle *)a)->file, ((const GbcTitle *)b)->file);
+}
+void gbc_scan_roms(const char *dir) {
+    static const int palette[GBC_MAX] = { CYAN, RED, GOLD, LILAC, MINT, ORANGE, BLUE, PINK };
+    gbc_count = 0;
+    if (!dir || !*dir) return;
+    DIR *d = opendir(dir);
+    if (!d) return;
+    struct dirent *de;
+    while ((de = readdir(d)) != NULL && gbc_count < GBC_MAX) {
+        const char *fn = de->d_name;
+        size_t flen = strlen(fn);
+        if (fn[0] == '.' || flen >= sizeof(gbc_titles[0].file)) continue;
+        int is_cgb = has_ci_suffix(fn, ".gbc.xz") || has_ci_suffix(fn, ".gbc.gz") || has_ci_suffix(fn, ".gbc");
+        int is_dmg = !is_cgb && (has_ci_suffix(fn, ".gb.xz") || has_ci_suffix(fn, ".gb.gz") || has_ci_suffix(fn, ".gb"));
+        if (!is_cgb && !is_dmg) continue;
+        GbcTitle *t = &gbc_titles[gbc_count++];
+        memset(t, 0, sizeof *t);
+        memcpy(t->file, fn, flen + 1);
+        size_t sl = 0;
+        while (fn[sl] && fn[sl] != '.' && sl < sizeof(t->save) - 1) {
+            t->save[sl] = fn[sl];
+            sl++;
+        }
+        t->save[sl] = '\0';
+        size_t nl = 0;
+        for (size_t i = 0; i < sl && nl < 12; i++) {
+            unsigned char ch = (unsigned char)fn[i];
+            if (ch == '_' || ch == '-') t->name[nl++] = ' ';
+            else if (isalnum(ch) || ch == ' ') t->name[nl++] = (char)toupper(ch);
+        }
+        while (nl > 0 && t->name[nl - 1] == ' ') nl--;
+        t->name[nl] = '\0';
+        if (!nl) {
+            t->name[0] = 'R'; t->name[1] = 'O'; t->name[2] = 'M'; t->name[3] = ' ';
+            t->name[4] = (char)('0' + (gbc_count & 15)); t->name[5] = '\0';
+        }
+        snprintf(t->subtitle, sizeof t->subtitle, "%s", is_cgb ? "GBC ROM + .SAV" : "GB ROM + .SAV");
+    }
+    closedir(d);
+    if (gbc_count > 1) qsort(gbc_titles, (size_t)gbc_count, sizeof(GbcTitle), cmp_gbc);
+    for (int i = 0; i < gbc_count; i++) gbc_titles[i].color = palette[i % GBC_MAX];
+}
 enum Mode mode;
 int chosen, won, leave, fps, show_fps, volume=2, storage_error;
 int score, ticks, fd_audio, has_audio, gbc_result;
@@ -92,7 +142,7 @@ void update(unsigned p,unsigned held) {
             for(int i=0;i<9;i++) {
                 if(p&(2u<<i)) {
                     int target=page*9+i;
-                    if(target<TILES) {
+                    if(target<tiles_total()) {
                         chosen=tile_id(target);
                         start_key=p&0x3feu;
                         play();
@@ -102,30 +152,31 @@ void update(unsigned p,unsigned held) {
             }
         } else if(p&ACT) { start_key=ACT; play(); }
         else {
+            int total=tiles_total(), pages=pages_total();
             int pos=slot_of(chosen), page=pos/9, local=pos%9, col=local%3, row=local/3;
             int next=pos;
             if(p&LEFT) {
                 if(col>0) next=pos-1;
                 else {
-                    int np=(page+PAGES-1)%PAGES;
+                    int np=(page+pages-1)%pages;
                     next=np*9+row*3+2;
-                    if(next>=TILES) next=TILES-1;
+                    if(next>=total) next=total-1;
                 }
             } else if(p&RIGHT) {
-                if(col<2 && pos+1<TILES) next=pos+1;
+                if(col<2 && pos+1<total) next=pos+1;
                 else {
-                    int np=(page+1)%PAGES;
+                    int np=(page+1)%pages;
                     next=np*9+row*3;
-                    if(next>=TILES) next=np*9;
+                    if(next>=total) next=np*9;
                 }
             } else if(p&UP) {
-                int count=TILES-page*9; if(count>9) count=9;
+                int count=total-page*9; if(count>9) count=9;
                 int rows=(count+2)/3;
                 int nr=(row+rows-1)%rows;
                 next=page*9+nr*3+col;
                 if(next>=page*9+count) next=page*9+count-1;
             } else if(p&DOWN) {
-                int count=TILES-page*9; if(count>9) count=9;
+                int count=total-page*9; if(count>9) count=9;
                 int rows=(count+2)/3;
                 int nr=(row+1)%rows;
                 next=page*9+nr*3+col;
@@ -188,12 +239,12 @@ void update(unsigned p,unsigned held) {
 void touch_tap(int tx,int ty) {
     if(tx<0 || tx>=320 || ty<0 || ty>=240) return;
     if(mode==LOBBY) {
-        int page=slot_of(chosen)/9;
+        int page=slot_of(chosen)/9, pages=pages_total();
         for(int i=0;i<9;i++) {
             int x=9+(i%3)*103, y=30+(i/3)*60;
             if(tx>=x && tx<x+96 && ty>=y && ty<y+53) {
                 int slot=page*9+i;
-                if(slot<TILES) {
+                if(slot<tiles_total()) {
                     chosen=tile_id(slot);
                     start_key=0;
                     play();
@@ -203,11 +254,11 @@ void touch_tap(int tx,int ty) {
         }
         if(ty>=205 && ty<=223) {
             if(tx>=136 && tx<188) {
-                int np=(page+PAGES-1)%PAGES;
+                int np=(page+pages-1)%pages;
                 chosen=tile_id(np*9);
                 sound(420,45);
             } else if(tx>=188 && tx<242) {
-                int np=(page+1)%PAGES;
+                int np=(page+1)%pages;
                 chosen=tile_id(np*9);
                 sound(520,45);
             } else if(tx>=242 && tx<=315) {

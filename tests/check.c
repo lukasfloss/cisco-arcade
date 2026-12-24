@@ -10,15 +10,16 @@ static void dump(int id){
 }
 static void launcher(void) {
     memset(best,0,sizeof best);
+    gbc_count=0;
     init_arcade(123);
-    assert(mode==LOBBY && chosen==FREEDOOM);
+    assert(mode==LOBBY && chosen==FREEDOOM && tiles_total()==19 && pages_total()==3);
     assert(fd_sound()==FD_SILENT);
     has_audio=1;
-    update(LEFT,0); assert(chosen==14); // wraps to page 3 row 0 col 2 (Cable Chaos)
+    update(LEFT,0); assert(chosen==17); // wraps to last tile on page 3 (Serverraum)
     update(RIGHT,0); assert(chosen==FREEDOOM);
-    update(DOWN,0); assert(chosen==GBC_FIRST+2); // Mario Land 2 (slot 3)
+    update(DOWN,0); assert(chosen==2); // slot 3 -> Farbfunk
     update(UP,0); assert(chosen==FREEDOOM);
-    update(UP,0); assert(chosen==0); // Kabelwurm (slot 6)
+    update(UP,0); assert(chosen==5); // slot 6 -> Echo 123
     update(DOWN,0); assert(chosen==FREEDOOM);
     render();dump(0);
     update(ACT,0);assert(mode==LOAD_FD && fd_sound()==FD_MUSIC);
@@ -75,15 +76,14 @@ static void launcher(void) {
     puts("PASS 18 games, 3 pages, hints, pause, replay, menu, keypad and alpha");
 }
 static void shortcut_test(void) {
-    // Tile 9 on page 1 is Farbfunk; press digit 9 (0x20a -> AUX) held, or navigate to page 1 slot 8
-    // Test held shortcut suppression with page 2 slot 1 (Minenfeld) or page 1 slot 7 (Kabelwurm, key 7=ALT)
-    // Better: page 1 slot 9 is Farbfunk (id=2, key=AUX=1<<9); test holding LEFT on page 2 slot 4 (id=6, Prisma)!
     static uint32_t reference[240][320];
+    gbc_count=0;
     for(int hold=0;hold<2;hold++){
         init_arcade(465);
-        chosen=tile_id(9); // Page 2, slot 0
-        update(DIGIT|LEFT,LEFT); // Page 2, tile 4 -> id=6 (Prisma, uses LEFT)
-        assert(chosen==6 && mode==PLAY);
+        chosen=tile_id(0); // Page 1, slot 0
+        // Page 1, slot 3 (digit 4 -> LEFT) is Farbfunk (id=2, uses LEFT)
+        update(DIGIT|LEFT,LEFT);
+        assert(chosen==2 && mode==PLAY);
         for(int i=0;i<15;i++) update(0,hold?LEFT:0);
         render();
         if(!hold) memcpy(reference,canvas,sizeof canvas);
@@ -173,9 +173,23 @@ static void touch_test(void) {
     assert(tx == 151 && ty == 51);
     assert(touch_parse_ts(&ts20, cs, 3, 550, &tx, &ty) == 0);
     assert(touch_parse_ts(&ts20, cs, 3, 700, &tx, &ty) == 1);
-    // Test menu taps: start Kabelwurm (page 1 tile 7 -> col 0, row 2 -> x=50, y=170)
+    // Test dynamic GBC ROM directory scanner with two synthetic filenames
+    char rdir[] = "test-roms-XXXXXX";
+    assert(mkdtemp(rdir));
+    char rp[128];
+    snprintf(rp, sizeof rp, "%s/beta_run.gb.xz", rdir);
+    FILE *rf = fopen(rp, "wb"); assert(rf); fclose(rf);
+    snprintf(rp, sizeof rp, "%s/alpha_quest.gbc.xz", rdir);
+    rf = fopen(rp, "wb"); assert(rf); fclose(rf);
+    snprintf(rp, sizeof rp, "%s/ignore.txt", rdir);
+    rf = fopen(rp, "wb"); assert(rf); fclose(rf);
+    gbc_scan_roms(rdir);
+    assert(gbc_count == 2);
+    assert(strcmp(gbc_titles[0].name, "ALPHA QUEST") == 0 && strcmp(gbc_titles[0].save, "alpha_quest") == 0);
+    assert(strcmp(gbc_titles[1].name, "BETA RUN") == 0 && strcmp(gbc_titles[1].save, "beta_run") == 0);
+    // Test menu taps: start Kabelwurm (slot 3 -> col 0, row 1 -> x=50, y=110)
     init_arcade(77);
-    touch_tap(50, 170);
+    touch_tap(50, 110);
     assert(mode == PLAY && chosen == 0);
     // Tap pause bar, then resume, then menu bar
     touch_tap(110, 226); assert(mode == PAUSED);
@@ -185,9 +199,16 @@ static void touch_test(void) {
     touch_tap(205, 212); assert(slot_of(chosen) == 9);
     // Tap prev page -> back to page 1
     touch_tap(155, 212); assert(slot_of(chosen) == 0);
-    // Tap Pokemon tile (page 1 tile 2 -> col 1, row 0 -> x=150, y=50)
+    // Tap first scanned GBC tile (page 1 tile 2 -> col 1, row 0 -> x=150, y=50)
     touch_tap(150, 50); assert(mode == LOAD_GBC && chosen == GBC_FIRST);
+    render();
     mode = LOBBY;
+    // Clean up temporary ROM test directory
+    snprintf(rp, sizeof rp, "%s/beta_run.gb.xz", rdir); unlink(rp);
+    snprintf(rp, sizeof rp, "%s/alpha_quest.gbc.xz", rdir); unlink(rp);
+    snprintf(rp, sizeof rp, "%s/ignore.txt", rdir); unlink(rp);
+    rmdir(rdir);
+    gbc_count = 0;
     // Tap options, change volume via bar, return
     touch_tap(130, 230); assert(mode == OPTIONS);
     touch_tap(250, 75);  assert(volume == 4);
