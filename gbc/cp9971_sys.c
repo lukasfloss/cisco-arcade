@@ -52,11 +52,8 @@ static uint32_t *fb_map = NULL;
 static int fb_fd = -1;
 static int key_fd = -1;
 static int key_grabbed = 0;
-static int touch_fd = -1;
 static int hook_fd = -1;
 static int hook_off = 0;
-static int touch_down = 0, touch_rx = 0, touch_ry = 0;
-static uint64_t last_tap_us = 0;
 
 static int vol_level = 2;
 static int saved_vol = 2;
@@ -64,7 +61,6 @@ static int vol_banner = 0;
 static int mute_flush = 0;
 static int show_fps = 1;
 static int turbo_held = 0;
-static int turbo_toggle = 0;
 static int saved_banner = 0;
 static char status_msg[16] = "";
 static uint32_t status_col = 0x51f9bb;
@@ -334,7 +330,7 @@ int sys_elapsed(struct timeval *prev) {
 }
 
 void sys_sleep(int us) {
-    if (turbo_held || turbo_toggle || us <= 0) return;
+    if (turbo_held || us <= 0) return;
     if (us > 50000) us = 50000;
     struct timespec req = { .tv_sec = 0, .tv_nsec = (long)us * 1000L };
     nanosleep(&req, NULL);
@@ -408,18 +404,6 @@ void vid_begin(void) {}
 static uint64_t fps_sample_t = 0;
 static int fps_sample_n = 0;
 
-static void draw_side_btn(int x, int y, int w, int h, const char *lbl, uint32_t bg, uint32_t border, uint32_t fg) {
-    draw_rect(x, y, w, h, bg);
-    draw_rect(x, y, w, 2, border);
-    draw_rect(x, y + h - 2, w, 2, border);
-    draw_rect(x, y, 2, h, border);
-    draw_rect(x + w - 2, y, 2, h, border);
-    int tw = (int)strlen(lbl) * 6;
-    int tx = x + (w - tw) / 2;
-    int ty = y + (h - 7) / 2;
-    draw_text(tx, ty, lbl, 1, fg);
-}
-
 static void draw_chrome(void) {
     // Full border repaint prevents Cisco UI bleed-through
     draw_rect(0, 0, 640, 24, 0x080f20);
@@ -432,19 +416,6 @@ static void draw_chrome(void) {
     draw_rect(78, 456, 484, 2, 0x263954);
     draw_rect(78, 24, 2, 432, 0x263954);
     draw_rect(560, 24, 2, 432, 0x263954);
-
-    // Left touch sidebar (save state / load state / turbo)
-    draw_side_btn(4,  48, 70, 64, "SAVE",  0x142640, 0x51f9bb, 0xf5f6ea);
-    draw_side_btn(4, 132, 70, 64, "LOAD",  0x142640, 0x46e0fc, 0xf5f6ea);
-    int tb = turbo_held || turbo_toggle;
-    draw_side_btn(4, 216, 70, 64, "TURBO", tb ? 0x4a3b14 : 0x142640, tb ? 0xffd66b : 0x263954, tb ? 0xffd66b : 0x94afc8);
-
-    // Right touch sidebar (volume / mute / menu)
-    draw_side_btn(566,  48, 70, 64, "VOL +", 0x142640, 0x51f9bb, 0xf5f6ea);
-    draw_side_btn(566, 132, 70, 64, "VOL -", 0x142640, 0x94afc8, 0xf5f6ea);
-    int mt = (vol_level == 0);
-    draw_side_btn(566, 216, 70, 64, "MUTE",  mt ? 0x4a1822 : 0x142640, mt ? 0xff586c : 0x263954, mt ? 0xff586c : 0x94afc8);
-    draw_side_btn(566, 356, 70, 64, "MENUE", 0x192b48, 0xffd66b, 0xffd66b);
 
     // Bottom key legend (two-handed gamepad layout: D-Pad left, keypad right)
     draw_text(44, 463, "KREUZ=PAD  6/OK=A  4/ZUR=B  9=START  7=SEL  1=LOAD  #=SAVE  *=MENUE", 1, 0x94afc8);
@@ -464,7 +435,7 @@ void vid_end(void) {
         fps_sample_t = now;
     }
 
-    int hud_sig = (cur_fps << 8) ^ (show_fps << 4) ^ ((turbo_held || turbo_toggle) << 3) ^
+    int hud_sig = (cur_fps << 8) ^ (show_fps << 4) ^ (turbo_held << 3) ^
                   (vol_level << 1) ^ (vol_banner > 0 ? 1 : 0) ^ (saved_banner > 0 ? 0x40 : 0);
     int full = need_full_repaint || (frame_tick % 25 == 1);
 
@@ -477,7 +448,7 @@ void vid_end(void) {
             else snprintf(fbuf, sizeof fbuf, "-- FPS");
             draw_text(10, 5, fbuf, 2, 0x51f9bb);
         }
-        if (turbo_held || turbo_toggle) {
+        if (turbo_held) {
             draw_text(270, 5, "TURBO", 2, 0xffd66b);
         }
         if (vol_banner > 0) {
@@ -517,7 +488,7 @@ void vid_end(void) {
     }
 
     // Light auto-frameskip on slow frames (disabled during deterministic --frames tests)
-    if (max_frames == 0 && !turbo_held && !turbo_toggle) {
+    if (max_frames == 0 && !turbo_held) {
         if (last_frame_us > 0 && (now - last_frame_us) > 21000ULL && auto_skip == 0) {
             auto_skip = 1;
             fb.enabled = 0;
@@ -557,7 +528,7 @@ static void sync_cp_leds(void) {
         last_led_mute = m;
         set_cp_led(30, m ? 2 : 0, m ? 2 : 1); // RTLED_MUTE red on/off
     }
-    int tb = (turbo_held || turbo_toggle) ? 1 : 0;
+    int tb = turbo_held ? 1 : 0;
     if (tb != last_led_turbo) {
         last_led_turbo = tb;
         set_cp_led(9, tb ? 3 : 0, tb ? 2 : 1); // FKEY_LEFT_1 amber on/off
@@ -581,13 +552,11 @@ void vid_close(void) {
         key_fd = -1;
         key_grabbed = 0;
     }
-    if (touch_fd >= 0) { close(touch_fd); touch_fd = -1; }
     if (hook_fd >= 0) { close(hook_fd); hook_fd = -1; }
 }
 
-// ---- Keypad, Touchscreen & Hookswitch input ----
+// ---- Keypad & Hookswitch input ----
 typedef struct { uint32_t s, us; uint16_t type, code; int32_t value; } EvKey;
-typedef struct { int32_t x, y, pressure; uint32_t s, us; } TsSample;
 
 static void ensure_rtp(void);
 
@@ -627,15 +596,6 @@ void kb_init(void) {
     if (key_fd >= 0 && !(env_k && *env_k)) {
         if (ioctl(key_fd, 0x40044590, (void *)1) == 0) key_grabbed = 1;
     }
-    const char *env_t = getenv("GBC_TOUCH");
-    const char *tpath = (env_t && *env_t) ? env_t : ((env_k && *env_k) ? NULL : "/dev/input/touchscreen0");
-    if (tpath) {
-        touch_fd = open(tpath, O_RDONLY | O_NONBLOCK);
-        if (touch_fd >= 0 && !(env_t && *env_t)) {
-            TsSample dump[16];
-            while (read(touch_fd, dump, sizeof dump) > 0) {}
-        }
-    }
     const char *env_h = getenv("GBC_HOOK");
     const char *hpath = (env_h && *env_h) ? env_h : ((env_k && *env_k) ? NULL : "/dev/input/hookswitch0");
     if (hpath) {
@@ -653,36 +613,7 @@ void joy_init(void) {}
 void joy_poll(void) {}
 void joy_close(void) {}
 
-static void poll_touch_and_hook(void) {
-    if (touch_fd >= 0) {
-        TsSample s[32];
-        ssize_t n = read(touch_fd, s, sizeof s);
-        if (n > 0 && (n % (ssize_t)sizeof(TsSample)) == 0) {
-            int cnt = (int)(n / (ssize_t)sizeof(TsSample));
-            uint64_t now = mono_us();
-            for (int i = 0; i < cnt; i++) {
-                if (s[i].pressure > 0) {
-                    touch_rx = s[i].x; touch_ry = s[i].y; touch_down = 1;
-                } else if (touch_down) {
-                    touch_down = 0;
-                    if (now - last_tap_us >= 180000ULL) {
-                        last_tap_us = now;
-                        int x = touch_rx, y = touch_ry;
-                        if (x >= 0 && x < 80) {
-                            if (y >= 44 && y <= 118) quick_state_save();
-                            else if (y >= 126 && y <= 202) quick_state_load();
-                            else if (y >= 210 && y <= 286) { turbo_toggle = !turbo_toggle; need_full_repaint = 1; }
-                        } else if (x >= 560 && x < 640) {
-                            if (y >= 44 && y <= 118) vol_up_act();
-                            else if (y >= 126 && y <= 202) vol_dn_act();
-                            else if (y >= 210 && y <= 286) mute_toggle_act();
-                            else if (y >= 348 && y <= 430) { quit_req = 1; emu_pause(1); return; }
-                        }
-                    }
-                }
-            }
-        }
-    }
+static void poll_hook(void) {
     if (hook_fd >= 0) {
         // Cisco hookswitch.ko emits 4-byte uint32_t: 0=OFFHOOK, 1=ONHOOK
         uint32_t hev[8];
@@ -725,7 +656,7 @@ void ev_poll(int wait) {
         emu_pause(1);
         return;
     }
-    poll_touch_and_hook();
+    poll_hook();
     if (quit_req) return;
     if (key_fd < 0) return;
     EvKey ev[16];

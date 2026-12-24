@@ -218,12 +218,10 @@ static void touch_test(void) {
     // BACK in LOBBY must NOT quit Arcade accidentally
     leave = 0;
     update(BACK, 0); assert(leave == 0 && mode == LOBBY);
-    // Test in-game touch: Minesweeper (flag toggle + cell tap), Cable Chaos, Helpdesk, Chess
-    chosen = 3; update(ACT, 0); assert(mode == PLAY && mine_flag_mode == 0);
-    touch_tap(268, 182); assert(mine_flag_mode == 1); // toggle to flag mode
-    touch_tap(X + 5 + 10, Y + 19 + 10); // place flag on cell (0,0)
-    touch_tap(268, 182); assert(mine_flag_mode == 0); // back to reveal mode
-    touch_tap(X + 5 + 5*18 + 8, Y + 19 + 4*18 + 8); // open center cell
+    // Test in-game touch: Minesweeper (direct cell tap + BACK flag), Cable Chaos, Helpdesk, Chess
+    chosen = 3; update(ACT, 0); assert(mode == PLAY);
+    update(LEFT, 0); update(BACK, 0); // flag cell (4,4) via BACK key
+    touch_tap(X + 5 + 5*18 + 8, Y + 19 + 4*18 + 8); // open center cell (5,4) via touch
     assert(score > 0);
     chosen = 14; update(STAR, 0); update(ACT, 0); assert(mode == PLAY); // Cable Chaos
     touch_tap(160, 120); // rotate tile via touch

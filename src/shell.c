@@ -313,11 +313,6 @@ static void in_game(void) {
         center(268,192,"5 NOCH MAL",1,NIGHT);
     } else {
         for(int i=0;i<3;i++) label(229,141+i*11,g->hints[i],1,WHITE);
-        if(g==&mines) {
-            rect(227,174,82,18,mine_flag_mode?GOLD:PANEL);
-            frame(227,174,82,18,mine_flag_mode?WHITE:MINT);
-            center(268,179,mine_flag_mode?"TOUCH: FLAG":"TOUCH: AUF",1,mine_flag_mode?NIGHT:MINT);
-        }
         if(mode==PAUSED) {
             rect(X+34,Y+68,140,48,NIGHT);
             frame(X+34,Y+68,140,48,c);

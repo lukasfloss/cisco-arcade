@@ -198,17 +198,12 @@ static void mine_draw(void)
 static void mine_touch(int tx, int ty)
 {
     if (field.blast >= 0 || field.opened == SAFE) return;
-    if (tx >= 225 && tx <= 312 && ty >= 170 && ty <= 196) {
-        mine_flag_mode = !mine_flag_mode;
-        sound(mine_flag_mode ? 880 : 520, 45);
-        return;
-    }
     int ox = X + 5, oy = Y + 19;
     if (tx < ox || ty < oy) return;
     int col = (tx - ox) / 18, row = (ty - oy) / 18;
     if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return;
     field.cursor = row * COLS + col;
-    mine_step(mine_flag_mode ? ALT : ACT, 0);
+    mine_step(ACT, 0);
 }
 
 const Game mines = {
