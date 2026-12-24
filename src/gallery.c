@@ -228,15 +228,15 @@ void gallery(unsigned timer) {
     int c=chosen==FREEDOOM?ORANGE:(is_gbc(chosen)?gbc_titles[chosen-GBC_FIRST].color:games[chosen]->color);
     if(chosen==FREEDOOM)snprintf(buf,sizeof buf,"MAP%02d  %s",doom_map,fd_audio_text());
     else if(is_gbc(chosen))snprintf(buf,sizeof buf,"%s",gbc_titles[chosen-GBC_FIRST].subtitle);
-    else snprintf(buf,sizeof buf,"REKORD  %u",best[chosen]);
-    label(9,212,storage_error?"SPEICHERFEHLER":buf,1,storage_error?RED:c);
-    snprintf(pbuf,sizeof pbuf,"< SEITE %d/%d >",page+1,pages_total());
+    else snprintf(buf,sizeof buf,"BEST  %u",best[chosen]);
+    label(9,212,storage_error?"SAVE ERROR":buf,1,storage_error?RED:c);
+    snprintf(pbuf,sizeof pbuf,"< PAGE %d/%d >",page+1,pages_total());
     label(147,212,pbuf,1,WHITE);
     rect(245,209,66,13,c);
-    center(278,212,"STARTEN",1,NIGHT);
+    center(278,212,"START",1,NIGHT);
     rect(9,224,302,1,GRID);
-    label(9,229,"INFO/REK.",1,CYAN);
-    label(98,229,"# OPTIONEN",1,DIM);
+    label(9,229,"INFO/BEST",1,CYAN);
+    label(98,229,"# OPTIONS",1,DIM);
     label(188,229,"0 FPS",1,DIM);
-    label(276,229,"* ENDE",1,DIM);
+    label(276,229,"* QUIT",1,DIM);
 }

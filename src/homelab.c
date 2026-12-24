@@ -20,7 +20,7 @@ static void ch_start(void) {
         ch_b[6][x] =  1;       ch_b[7][x] =  back[x];
     }
     ch_cx = 4; ch_cy = 6; ch_sx = -1; ch_sy = -1; ch_cpu_wait = 0; ch_moves = 0;
-    statline("ZUEGE", 0);
+    statline("MOVES", 0);
 }
 static int ch_legal_dest(int fx, int fy, int tx, int ty) {
     if (tx < 0 || ty < 0 || tx >= 8 || ty >= 8 || (fx == tx && fy == ty)) return 0;
@@ -133,7 +133,7 @@ static void ch_tick(unsigned p, unsigned h) {
             ch_b[ch_cy][ch_cx] = (mv == 1 && ch_cy == 0) ? 5 : mv;
             ch_b[ch_sy][ch_sx] = 0;
             ch_sx = ch_sy = -1;
-            ch_moves++; statline("ZUEGE", ch_moves);
+            ch_moves++; statline("MOVES", ch_moves);
             sound(680, 45);
             if (!ch_has_king(-1)) { score += 500; finish(1); return; }
             ch_cpu_wait = 12;
@@ -143,7 +143,7 @@ static void ch_tick(unsigned p, unsigned h) {
     }
 }
 static void ch_draw(void) {
-    static const char *const sym[7] = { "", "B", "S", "L", "T", "D", "K" };
+    static const char *const sym[7] = { "", "P", "N", "B", "R", "Q", "K" };
     int cell = 22, ox = X + (W - 8 * cell) / 2, oy = Y + (H - 8 * cell) / 2;
     for (int y = 0; y < 8; y++) {
         for (int x = 0; x < 8; x++) {
@@ -176,7 +176,7 @@ static void ch_touch(int tx, int ty) {
     ch_cy = (ty - oy) / cell;
     ch_tick(ACT, 0);
 }
-const Game chess = { "MINI SCHACH", WHITE, { "KREUZ / TOUCH", "OK WAHL/ZUG", "ZUR/7 ABBR." }, ch_start, ch_tick, ch_draw, ch_touch };
+const Game chess = { "MINI CHESS", WHITE, { "DPAD / TOUCH", "OK PICK/MOVE", "BACK/7 CANCEL" }, ch_start, ch_tick, ch_draw, ch_touch };
 
 // ============================================================================
 // 7. CABLE CHAOS (Homelab Net-Puzzle, 6x6 garantierter Spanning-Tree)
@@ -295,7 +295,7 @@ static void cc_touch(int tx, int ty) {
     cc_cy = (ty - oy) / cell;
     cc_tick(ACT, 0);
 }
-const Game cables = { "CABLE CHAOS", CYAN, { "KREUZ / TOUCH", "OK DREHEN", "ALL AN SWITCH" }, cc_start, cc_tick, cc_draw, cc_touch };
+const Game cables = { "CABLE CHAOS", CYAN, { "DPAD / TOUCH", "OK ROTATE", "LINK SWITCH" }, cc_start, cc_tick, cc_draw, cc_touch };
 
 // ============================================================================
 // 8. PACKET LOSS (Homelab: Datenpaket durch Firewalls & Switches zum Gateway)
@@ -405,7 +405,7 @@ static void pl_draw(void) {
     rect(X + pl_x - 5, Y + pl_y - 4, 10, 8, PINK);
     frame(X + pl_x - 5, Y + pl_y - 4, 10, 8, WHITE);
 }
-const Game pktloss = { "PACKET LOSS", PINK, { "KREUZ ROUTE", "3 SWITCHES", "DANN ZUM GW" }, pl_start, pl_tick, pl_draw, NULL };
+const Game pktloss = { "PACKET LOSS", PINK, { "DPAD ROUTE", "3 SWITCHES", "REACH GW" }, pl_start, pl_tick, pl_draw, NULL };
 
 // ============================================================================
 // 9. HELPDESK (Homelab: 9 Server-Racks auf Ziffern 1-9 retten)
@@ -498,7 +498,7 @@ static void hd_touch(int tx, int ty) {
     if (lx >= cw - 6 || ly >= ch - 6) return;
     hd_press_rack(row * 3 + col);
 }
-const Game helpdesk = { "HELPDESK", ORANGE, { "1-9 / TOUCH", "SLA BEACHTEN", "30 TICKETS" }, hd_start, hd_tick, hd_draw, hd_touch };
+const Game helpdesk = { "HELPDESK", ORANGE, { "1-9 / TOUCH", "WATCH SLA", "30 TICKETS" }, hd_start, hd_tick, hd_draw, hd_touch };
 
 // ============================================================================
 // 10. SERVERRAUM 3D (Wolfenstein-Style Integer DDA Raycaster)
@@ -538,7 +538,7 @@ static void r3_start(void) {
         }
     }
     r3_px = (1 << 8) + 128; r3_py = (1 << 8) + 128; r3_ang = 0;
-    statline("HEISS", r3_hot);
+    statline("HOT RACKS", r3_hot);
 }
 static int r3_solid(int x, int y) {
     int mx = x >> 8, my = y >> 8;
@@ -574,7 +574,7 @@ static void r3_tick(unsigned p, unsigned h) {
             if (tx >= 0 && ty >= 0 && tx < R3_N && ty < R3_N && r3_map[ty][tx] == '2') {
                 r3_map[ty][tx] = '1';
                 r3_hot--; score += 150;
-                statline("HEISS", r3_hot);
+                statline("HOT RACKS", r3_hot);
                 sound(880, 100);
                 break;
             }
@@ -640,7 +640,7 @@ static void r3_draw(void) {
     }
     rect(mx0 + (r3_px >> 8) * ms, my0 + (r3_py >> 8) * ms, ms, ms, WHITE);
 }
-const Game ray3d = { "SERVERRAUM", BLUE, { "KREUZ LAUFEN", "OK/5 KUEHLEN", "DANN AUSGANG" }, r3_start, r3_tick, r3_draw, NULL };
+const Game ray3d = { "SERVER ROOM", BLUE, { "DPAD MOVE", "OK/5 COOL", "FIND EXIT" }, r3_start, r3_tick, r3_draw, NULL };
 
 #ifdef TEST
 void test_homelab(void) {

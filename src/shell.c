@@ -127,7 +127,7 @@ static const char *doom_skill_name(void) {
     return sk[(i >= 0 && i < 5) ? i : 1];
 }
 const char *fd_audio_text(void) {
-    static const char *const names[]={"MUSIK + FX","NUR EFFEKTE","OHNE TON"};
+    static const char *const names[]={"MUSIC + FX","FX ONLY","MUTED"};
     return names[fd_sound()];
 }
 uint32_t best[GAMES];
@@ -162,7 +162,7 @@ static void play(void) {
     if(chosen==FREEDOOM) { mode=LOAD_FD; return; }
     if(is_gbc(chosen)) { mode=LOAD_GBC; return; }
     mode=PLAY; ticks=score=record=won=0;
-    statline("STUFE",1);
+    statline("STAGE",1);
     games[chosen]->start();
 }
 void update(unsigned p,unsigned held) {
@@ -406,51 +406,51 @@ static void in_game(void) {
     clip_game(0);
     rect(222,26,92,188,INK);
     rect(222,26,92,2,c);
-    hud_number(35,"PUNKTE",score,WHITE);
-    hud_number(69,"REKORD",best[chosen],GOLD);
+    hud_number(35,"SCORE",score,WHITE);
+    hud_number(69,"BEST",best[chosen],GOLD);
     hud_number(103,stat_name,stat_value,c);
     rect(229,135,78,1,GRID);
     if(mode==SUMMARY) {
-        center(268,146,won?"SIEG!":"ENDE",2,won?MINT:ORANGE);
-        center(268,169,record?"NEUER REKORD":"RUNDE VORBEI",1,record?GOLD:DIM);
+        center(268,146,won?"WIN!":"OVER",2,won?MINT:ORANGE);
+        center(268,169,record?"NEW RECORD":"ROUND OVER",1,record?GOLD:DIM);
         rect(227,185,82,20,c);
-        center(268,192,"5 NOCH MAL",1,NIGHT);
+        center(268,192,"OK PLAY AGAIN",1,NIGHT);
     } else {
         for(int i=0;i<3;i++) label(229,141+i*11,g->hints[i],1,WHITE);
         if(mode==PAUSED) {
             rect(X+34,Y+68,140,48,NIGHT);
             frame(X+34,Y+68,140,48,c);
             center(112,Y+77,"PAUSE",2,c);
-            center(112,Y+99,hook_paused?"HOERER ABGENOMMEN":"5 WEITER",1,WHITE);
+            center(112,Y+99,hook_paused?"HANDSET LIFTED":"OK RESUME",1,WHITE);
         }
         char buf[24];
         int secs=ticks/HZ;
         snprintf(buf,sizeof buf,"%02d:%02d",secs/60,secs%60);
         label(229,198,buf,1,DIM);
     }
-    hint(8,224,"*",PANEL,WHITE); label(25,224,"MENUE",1,DIM);
+    hint(8,224,"*",PANEL,WHITE); label(25,224,"MENU",1,DIM);
     if(mode!=SUMMARY) {
         hint(86,224,"#",PANEL,WHITE);
-        label(103,224,mode==PAUSED?"WEITER":"PAUSE",1,DIM);
+        label(103,224,mode==PAUSED?"RESUME":"PAUSE",1,DIM);
     }
     hint(170,224,"0",PANEL,WHITE); label(187,224,"FPS",1,DIM);
-    if(storage_error) label(221,224,"SPEICHERFEHLER",1,RED);
+    if(storage_error) label(221,224,"SAVE ERROR",1,RED);
 }
 static void options(void) {
     char buf[24];
     rect(0,0,320,240,NIGHT);
     frame(16,23,288,196,GRID);
     rect(18,25,284,192,INK);
-    center(160,33,"EINSTELLUNGEN",2,WHITE);
+    center(160,33,"SETTINGS",2,WHITE);
     static const int ry[7]={60,83,102,121,140,162,188};
     static const int rh[7]={18,17,17,17,17,18,16};
     rect(24,ry[opt_row],272,rh[opt_row],PANEL);
     frame(24,ry[opt_row],272,rh[opt_row],GOLD);
     label(28,ry[opt_row]+5,">",1,GOLD);
-    label(38,65,"LAUTSTAERKE",1,opt_row==0?WHITE:CYAN);
+    label(38,65,"VOLUME",1,opt_row==0?WHITE:CYAN);
     for(int j=0;j<4;j++) rect(160+j*29,63,25,12,j<volume?MINT:GRID);
-    if(!volume) label(278,65,"AUS",1,RED);
-    label(38,88,"FREEDOOM TON",1,opt_row==1?WHITE:CYAN);
+    if(!volume) label(278,65,"OFF",1,RED);
+    label(38,88,"FREEDOOM SFX",1,opt_row==1?WHITE:CYAN);
     label(160,88,fd_audio_text(),1,has_audio && volume ? WHITE : DIM);
     label(38,107,"FREEDOOM MAP",1,opt_row==2?WHITE:CYAN);
     snprintf(buf,sizeof buf,"< MAP%02d >",doom_map);
@@ -458,18 +458,18 @@ static void options(void) {
     label(38,126,"FREEDOOM SKL",1,opt_row==3?WHITE:CYAN);
     snprintf(buf,sizeof buf,"< %s >",doom_skill_name());
     label(160,126,buf,1,ORANGE);
-    label(38,145,"FPS ANZEIGE",1,opt_row==4?WHITE:CYAN);
-    label(160,145,show_fps?"EIN":"AUS",1,WHITE);
-    center(160,167,"REKORDE & SYSTEMINFO",1,opt_row==5?GOLD:CYAN);
-    center(160,192,storage_error?"SPEICHERFEHLER":"ZURUECK INS MENUE",1,storage_error?RED:(opt_row==6?GOLD:WHITE));
-    center(160,224,"KREUZ: WAHL/WERT   OK: AUSFUEHREN   ZUR/*: MENUE",1,DIM);
+    label(38,145,"FPS COUNTER",1,opt_row==4?WHITE:CYAN);
+    label(160,145,show_fps?"ON":"OFF",1,WHITE);
+    center(160,167,"SCORES & SYSTEM INFO",1,opt_row==5?GOLD:CYAN);
+    center(160,192,storage_error?"SAVE ERROR":"BACK TO MENU",1,storage_error?RED:(opt_row==6?GOLD:WHITE));
+    center(160,224,"DPAD: SELECT/VALUE   OK: ACTIVATE   BACK/*: MENU",1,DIM);
 }
 static void sysinfo_draw(void) {
     char buf[36];
     rect(0,0,320,240,NIGHT);
     frame(8,22,304,200,GRID);
     rect(10,24,300,196,INK);
-    center(160,29,"REKORDE & SYSTEM",1,GOLD);
+    center(160,29,"SCORES & SYSTEM",1,GOLD);
     rect(16,40,288,1,GRID);
     uint32_t total=0;
     for(int i=0;i<GAMES;i++) {
@@ -483,15 +483,15 @@ static void sysinfo_draw(void) {
         label(bx+96,by,buf,1,best[i]?WHITE:DIM);
     }
     rect(16,156,288,1,GRID);
-    snprintf(buf,sizeof buf,"GESAMT: %u PKT",(unsigned)total);
+    snprintf(buf,sizeof buf,"TOTAL: %u PTS",(unsigned)total);
     label(16,162,buf,1,MINT);
-    snprintf(buf,sizeof buf,"FLASH FREI: %u KB",(unsigned)sys_flash_kb);
+    snprintf(buf,sizeof buf,"FLASH FREE: %u KB",(unsigned)sys_flash_kb);
     label(16,176,buf,1,CYAN);
-    snprintf(buf,sizeof buf,"RAM FREI: %u MB",(unsigned)(sys_ram_kb/1024u));
+    snprintf(buf,sizeof buf,"RAM FREE: %u MB",(unsigned)(sys_ram_kb/1024u));
     label(168,176,buf,1,CYAN);
     snprintf(buf,sizeof buf,"UPTIME: %02u:%02u",(unsigned)(sys_uptime_s/3600u),(unsigned)((sys_uptime_s/60u)%60u));
     label(16,190,buf,1,DIM);
-    center(236,190,"OK / TIPPEN: ZURUECK",1,GOLD);
+    center(236,190,"OK / TAP: BACK",1,GOLD);
 }
 static void external(void) {
     rect(0,0,320,240,NIGHT);
@@ -501,15 +501,15 @@ static void external(void) {
         frame(31,40,258,160,mode==LOAD_GBC?gt->color:RED);
         center(160,64,gt->name,2,gt->color);
         if(mode==LOAD_GBC) {
-            center(160,112,"WIRD GELADEN...",1,GOLD);
-            center(160,136,"KREUZ=PAD  6/OK=A  4/ZUR=B",1,WHITE);
+            center(160,112,"LOADING...",1,GOLD);
+            center(160,136,"DPAD=PAD  6/OK=A  4/BACK=B",1,WHITE);
             center(160,152,"9=START  7=SEL  1=LOAD  #=SAVE",1,CYAN);
-            center(160,172,"* ODER ROT SPEICHERT + ZURUECK",1,DIM);
+            center(160,172,"* OR RED SAVES + RETURNS TO MENU",1,DIM);
         } else {
-            const char *why=gbc_result==10?"ROM NICHT GEFUNDEN":
-                            gbc_result==127?"EMULATOR NICHT INSTALLIERT":"START FEHLGESCHLAGEN";
+            const char *why=gbc_result==10?"ROM NOT FOUND":
+                            gbc_result==127?"EMULATOR NOT INSTALLED":"LAUNCH FAILED";
             center(160,118,why,1,ORANGE);
-            center(160,164,"OK  ZUR SPIELEAUSWAHL",1,WHITE);
+            center(160,164,"OK  BACK TO MENU",1,WHITE);
         }
         return;
     }
@@ -520,14 +520,14 @@ static void external(void) {
         char dbuf[32];
         snprintf(dbuf,sizeof dbuf,"MAP%02d  %s  %s",doom_map,doom_skill_name(),fd_audio_text());
         center(160,126,dbuf,1,GOLD);
-        center(160,144,"KREUZ=LAUF  6/5=FEUER  4=TUER",1,WHITE);
-        center(160,159,"1/3=WAFFE  9=RENN  7=MAP  ZUR=ESC",1,CYAN);
-        center(160,178,"*/ROT = ZURUECK (CA. 25 SEK. LADEN)",1,DIM);
+        center(160,144,"DPAD=MOVE  6/5=FIRE  4=USE",1,WHITE);
+        center(160,159,"1/3=WEAP  9=RUN  7=MAP  BACK=ESC",1,CYAN);
+        center(160,178,"*/RED = RETURN (LOADS ~25 SEC)",1,DIM);
     } else {
-        const char *why=fd_result==FD_MISSING?"STARTER NICHT VERFUEGBAR":
-                        fd_result==FD_BUSY?"SPIEL LAEUFT BEREITS":"START FEHLGESCHLAGEN";
+        const char *why=fd_result==FD_MISSING?"LAUNCHER NOT AVAILABLE":
+                        fd_result==FD_BUSY?"GAME ALREADY RUNNING":"LAUNCH FAILED";
         center(160,133,why,1,ORANGE);
-        center(160,169,"OK  ZUR SPIELEAUSWAHL",1,WHITE);
+        center(160,169,"OK  BACK TO MENU",1,WHITE);
     }
 }
 void render(void) {

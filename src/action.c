@@ -92,7 +92,7 @@ static void rally_serve(void) {
     r.x = HIT*Q;
     r.y = r.human*Q;
     r.vx = r.vy = r.rally = r.boost = 0;
-    statline("BALLWECHSEL",0);
+    statline("RALLY",0);
 }
 
 static void rally_start(void) {
@@ -110,7 +110,7 @@ static void rally_return(int direction, int paddle) {
     r.boost = 0;
     r.rally++;
     if (direction>0) score++;
-    statline("BALLWECHSEL",r.rally);
+    statline("RALLY",r.rally);
     burst(r.x/Q,r.y/Q,direction>0 ? CYAN : PINK);
     sound(direction>0 ? 520 : 390,32);
 }
@@ -182,9 +182,9 @@ static void rally_draw(void) {
         rect(X,y,MID,1,BLUE);
         rect(X+MID,y,MID,1,PINK);
     }
-    label(X+6,Y+3,"DU",1,CYAN);
+    label(X+6,Y+3,"YOU",1,CYAN);
     label(X+W-24,Y+3,"CPU",1,PINK);
-    center(X+MID,Y+3,"BIS 5",1,DIM);
+    center(X+MID,Y+3,"TO 5",1,DIM);
     for (int i=0; i<5; i++) {
         rect(X+24+10*i,Y+4,8,5,i<r.left ? CYAN : GRID);
         rect(X+W-38-10*i,Y+4,8,5,i<r.right ? PINK : GRID);
@@ -200,7 +200,7 @@ static void rally_draw(void) {
     racket(W-11,r.cpu,PINK);
     if (!r.vx) {
         rect(X+MID-41,Y+88,82,19,INK);
-        center(X+MID,Y+94,"5 AUFSCHLAG",1,GOLD);
+        center(X+MID,Y+94,"OK / 5 SERVE",1,GOLD);
     }
     if (r.boost) {
         int tx = r.x/Q-r.vx/Q;
@@ -210,7 +210,7 @@ static void rally_draw(void) {
     draw_dust();
 }
 
-const Game rally = {"PULS DUELL",CYAN,{"KREUZ HOCH/AB","OK/5 START","GOLD TURBO"},
+const Game rally = {"PULSE DUEL",CYAN,{"DPAD UP/DOWN","OK/5 SERVE","GOLD TURBO"},
                    rally_start,rally_step,rally_draw,NULL};
 
 // PRISMA. Jewel facets hold either a wide bat or a one-use floor.
@@ -250,7 +250,7 @@ static void bricks_board(void) {
             b.remaining++;
         }
     }
-    statline("STUFE",b.level);
+    statline("STAGE",b.level);
 }
 
 static void bricks_start(void) {
@@ -373,7 +373,7 @@ static void bonus_mark(int x, int y, int type, int color) {
 static void bricks_draw(void) {
     stars(0);
     hearts(b.lives);
-    label(X+6,Y+3,"PRISMA",1,ORANGE);
+    label(X+6,Y+3,"PRISM",1,ORANGE);
     for (int i=0; i<3; i++)
         rect(X+49+9*i,Y+4,7,5,i<b.level ? GOLD : GRID);
     rect(X,Y+13,W,1,GRID);
@@ -398,7 +398,7 @@ static void bricks_draw(void) {
         rect(X,Y+FLOOR_Y+2,W,2,MINT);
         for (int i=0; i<W; i+=8) rect(X+i,Y+FLOOR_Y+1,4,1,CYAN);
     }
-    if (!b.vy) center(X+MID,Y+119,"5 START",1,WHITE);
+    if (!b.vy) center(X+MID,Y+119,"OK / 5 LAUNCH",1,WHITE);
     int h = half_bat(), x = X+b.bat-h;
     rect(x,Y+BAT,2*h+1,5,ORANGE);
     rect(x+3,Y+BAT,2*h-5,2,WHITE);
@@ -408,7 +408,7 @@ static void bricks_draw(void) {
     draw_dust();
 }
 
-const Game bricks = {"PRISMA",ORANGE,{"KREUZ L/R","OK/5 START","BONUS FANGEN"},
+const Game bricks = {"PRISM BREAK",ORANGE,{"DPAD L/R","OK/5 LAUNCH","CATCH BONUS"},
                     bricks_start,bricks_step,bricks_draw,NULL};
 
 // NOVA WACHE. Six drifting squadrons, a rechargeable nova clears enemy fire.
@@ -433,7 +433,7 @@ static void squadron(void) {
     o.remaining = DRONES;
     memset(o.shots,0,sizeof o.shots);
     for (int i=0; i<DRONES; i++) o.hp[i] = 1+(i<2*(o.wave-1));
-    statline("WELLE",o.wave);
+    statline("WAVE",o.wave);
 }
 
 static void orbit_start(void) {
@@ -568,11 +568,11 @@ static void orbit_draw(void) {
     rect(x-3,y-4,7,12,WHITE);
     rect(x-1,y-8,3,9,WHITE);
     rect(x-1,y-3,3,6,CYAN);
-    if (o.age<48) center(X+MID,Y+91,"NEUE WELLE",1,GOLD);
+    if (o.age<48) center(X+MID,Y+91,"NEW WAVE",1,GOLD);
     draw_dust();
 }
 
-const Game orbit = {"NOVA WACHE",LILAC,{"KREUZ FLUG","OK/5 FEUER","ZUR/7 NOVA"},
+const Game orbit = {"NOVA GUARD",LILAC,{"DPAD FLY","OK/5 FIRE","BACK/7 NOVA"},
                    orbit_start,orbit_step,orbit_draw,NULL};
 
 #ifdef TEST

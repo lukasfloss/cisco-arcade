@@ -421,7 +421,7 @@ static void draw_chrome(void) {
     draw_rect(560, 24, 2, 432, 0x263954);
 
     // Bottom key legend (two-handed gamepad layout: D-Pad left, keypad right)
-    draw_text(44, 463, "KREUZ=PAD  6/OK=A  4/ZUR=B  9=START  7=SEL  1=LOAD  #=SAVE  *=MENUE", 1, 0x94afc8);
+    draw_text(56, 463, "DPAD=PAD  6/OK=A  4/BACK=B  9=START  7=SEL  1=LOAD  #=SAVE  *=MENU", 1, 0x94afc8);
 }
 
 void vid_end(void) {
@@ -645,7 +645,7 @@ static void poll_hook(void) {
                 draw_rect(180, 196, 280, 2, 0xffd66b);
                 draw_rect(180, 282, 280, 2, 0xffd66b);
                 draw_text(260, 214, "PAUSE", 3, 0xffd66b);
-                draw_text(218, 252, "HOERER ABGENOMMEN", 1, 0xf5f6ea);
+                draw_text(236, 252, "HANDSET LIFTED", 1, 0xf5f6ea);
             }
             struct timespec sl = { .tv_sec = 0, .tv_nsec = 40000000L };
             nanosleep(&sl, NULL);

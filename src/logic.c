@@ -70,7 +70,7 @@ static void mine_start(void)
     field.cursor = CELLS / 2;
     field.blast = -1;
     mine_flag_mode = 0;
-    statline("FLAGGEN", BOMBS);
+    statline("FLAGS", BOMBS);
 }
 
 static void mine_step(unsigned pressed, unsigned held)
@@ -94,7 +94,7 @@ static void mine_step(unsigned pressed, unsigned held)
         if (!tile->open && (tile->flag || field.flags < BOMBS)) {
             tile->flag ^= 1;
             field.flags += tile->flag ? 1 : -1;
-            statline("FLAGGEN", BOMBS - field.flags);
+            statline("FLAGS", BOMBS - field.flags);
             sound(tile->flag ? 990 : 440, 60);
         }
         return;
@@ -118,7 +118,7 @@ static void mine_step(unsigned pressed, unsigned held)
     if (field.opened == SAFE) {
         int seconds = (ticks - field.since) / HZ;
         score += 50 + (seconds < 550 ? 550 - seconds : 0);
-        statline("FLAGGEN", 0);
+        statline("FLAGS", 0);
         sound(1320, 250);
         finish(1);
         return;
@@ -207,7 +207,7 @@ static void mine_touch(int tx, int ty)
 }
 
 const Game mines = {
-    "MINENFELD", GOLD, {"KREUZ / TOUCH", "OK OEFFNEN", "ZUR/7 FLAGGE"},
+    "MINESWEEPER", GOLD, {"DPAD / TOUCH", "OK REVEAL", "BACK/7 FLAG"},
     mine_start, mine_step, mine_draw, mine_touch
 };
 
@@ -225,7 +225,7 @@ static void tone_start(void)
     for (int i = 0; i < ROUNDS; ++i) echo.digits[i] = 1 + rnd(9);
     echo.phase = READY;
     echo.timer = 35;
-    statline("RUNDE", 1);
+    statline("ROUND", 1);
 }
 
 static void play_key(int digit, int duration)
@@ -267,7 +267,7 @@ static void tone_step(unsigned pressed, unsigned held)
     if (echo.phase == MISS || --echo.timer > 0) return;
     switch (echo.phase) {
     case MATCH:
-        statline("RUNDE", ++echo.length);
+        statline("ROUND", ++echo.length);
         echo.index = 0;
         echo.phase = READY;
         echo.timer = 20;
@@ -319,11 +319,11 @@ static void draw_key(int digit, int accent)
 static void tone_draw(void)
 {
     int accent = LILAC;
-    const char *status = "MERKEN";
+    const char *status = "WATCH";
     char info[32];
-    if (echo.phase == REPLY) { accent = CYAN; status = "TIPPE"; }
-    if (echo.phase == MATCH) { accent = MINT; status = "RICHTIG"; }
-    if (echo.phase == MISS) { accent = RED; status = "FEHLER"; }
+    if (echo.phase == REPLY) { accent = CYAN; status = "REPEAT"; }
+    if (echo.phase == MATCH) { accent = MINT; status = "GOOD!"; }
+    if (echo.phase == MISS) { accent = RED; status = "MISS"; }
     rect(X, Y, W, H, NIGHT);
     rect(X + 6, Y + 3, 196, 178, INK);
     frame(X + 6, Y + 3, 196, 178, GRID);
@@ -332,7 +332,7 @@ static void tone_draw(void)
     rect(X + 15, Y + 15, 178, 28, NIGHT);
     label(X + 21, Y + 22, status, 2, accent);
     if (echo.phase == MISS) {
-        snprintf(info, sizeof info, "SOLL %d", echo.digits[echo.index]);
+        snprintf(info, sizeof info, "WANT %d", echo.digits[echo.index]);
         label(X + 149, Y + 26, info, 1, MINT);
     } else {
         snprintf(info, sizeof info, "%02d/%02d", echo.length, ROUNDS);
@@ -364,7 +364,7 @@ static void tone_touch(int tx, int ty)
 }
 
 const Game tones = {
-    "ECHO 123", LILAC, {"FOLGE MERKEN", "1-9 EINGABE", "12 RUNDEN"},
+    "DTMF ECHO", LILAC, {"WATCH SEQ", "1-9 / TOUCH", "12 ROUNDS"},
     tone_start, tone_step, tone_draw, tone_touch
 };
 

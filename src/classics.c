@@ -59,7 +59,7 @@ static void pm_load(int lvl) {
         }
     }
     pm_reset_pos();
-    statline("LEBEN", pm_lives);
+    statline("LIVES", pm_lives);
 }
 static void pm_start(void) {
     pm_lives = 3;
@@ -135,7 +135,7 @@ static void pm_tick(unsigned p, unsigned h) {
                 sound(960, 80);
             } else {
                 pm_lives--;
-                statline("LEBEN", pm_lives);
+                statline("LIVES", pm_lives);
                 sound(180, 180);
                 if (pm_lives <= 0) { finish(0); return; }
                 pm_reset_pos();
@@ -171,7 +171,7 @@ static void pm_draw(void) {
         pixel(gx - 2, gy - 2, WHITE); pixel(gx + 2, gy - 2, WHITE);
     }
 }
-const Game pacman = { "MAMPFER", GOLD, { "KREUZ LAUF", "O = POWER", "3 LEVEL" }, pm_start, pm_tick, pm_draw, NULL };
+const Game pacman = { "CHOMPER", GOLD, { "DPAD MOVE", "O = POWER", "3 LEVELS" }, pm_start, pm_tick, pm_draw, NULL };
 
 // ============================================================================
 // 2. FLUSS-SPRINT (Frogger-Stil)
@@ -200,7 +200,7 @@ static void fr_start(void) {
     memset(fr_goals, 0, sizeof fr_goals);
     fr_init_lanes();
     fr_reset();
-    statline("ZIELE", 0);
+    statline("GOALS", 0);
 }
 static int fr_on_obj(int row, int px) {
     int period = fr_lane[row].len + fr_lane[row].gap;
@@ -235,7 +235,7 @@ static void fr_tick(unsigned p, unsigned h) {
         if (slot > 4) slot = 4;
         if (fr_goals[slot]) { fr_die(); return; }
         fr_goals[slot] = 1; fr_done++; score += 150;
-        statline("ZIELE", fr_done);
+        statline("GOALS", fr_done);
         sound(880, 120);
         if (fr_done >= 5) { finish(1); return; }
         fr_reset();
@@ -283,7 +283,7 @@ static void fr_draw(void) {
     pixel(fx - 2, fy - 2, NIGHT); pixel(fx + 2, fy - 2, NIGHT);
     for (int i = 0; i < fr_lives; i++) disk(X + 8 + i * 10, oy + rh * 11 + 8, 3, MINT);
 }
-const Game frogger = { "FLUSS SPRINT", LIME, { "KREUZ HUEPF", "AUF STAEMMEN", "5 ZIELE OBEN" }, fr_start, fr_tick, fr_draw, NULL };
+const Game frogger = { "RIVER RUSH", LIME, { "DPAD HOP", "RIDE LOGS", "5 GOALS TOP" }, fr_start, fr_tick, fr_draw, NULL };
 
 // ============================================================================
 // 3. LAGERMEISTER (Sokoban, 12 Level + Undo)
@@ -405,7 +405,7 @@ static void sk_draw(void) {
     disk(cx, cy, 6, CYAN);
     pixel(cx - 2, cy - 2, NIGHT); pixel(cx + 2, cy - 2, NIGHT);
 }
-const Game sokoban = { "LAGERMEISTER", ORANGE, { "KREUZ KISTE", "ZUR/7 UNDO", "9 NEUSTART" }, sk_start, sk_tick, sk_draw, NULL };
+const Game sokoban = { "BOX PUSHER", ORANGE, { "DPAD PUSH", "BACK/7 UNDO", "9 RESTART" }, sk_start, sk_tick, sk_draw, NULL };
 
 // ============================================================================
 // 4. TURBO-SPUR (OutRun-Style Retro-Racer)
@@ -422,7 +422,7 @@ static void rc_start(void) {
         rc_cars[i].z = 120 + i * 90;
         rc_cars[i].color = cols[i];
     }
-    statline("SCHILD", rc_shield);
+    statline("SHIELD", rc_shield);
 }
 static void rc_tick(unsigned p, unsigned h) {
     (void)p;
@@ -454,7 +454,7 @@ static void rc_tick(unsigned p, unsigned h) {
             int car_x = rc_cars[i].lane * 46;
             if (abs(rc_x - car_x) < 26) {
                 rc_shield--; rc_speed = 18; rc_inv = HZ;
-                statline("SCHILD", rc_shield);
+                statline("SHIELD", rc_shield);
                 sound(140, 180);
                 if (rc_shield <= 0) { finish(0); return; }
             }
@@ -517,7 +517,7 @@ static void rc_draw(void) {
         rect(px + 6, py + 9, 5, 3, GOLD);
     }
 }
-const Game racer = { "TURBO SPUR", RED, { "KREUZ LENKEN", "OK/5 NITRO", "3000M ZIEL" }, rc_start, rc_tick, rc_draw, NULL };
+const Game racer = { "TURBO LANE", RED, { "DPAD STEER", "OK/5 NITRO", "3000M GOAL" }, rc_start, rc_tick, rc_draw, NULL };
 
 // ============================================================================
 // 5. RAUMFELS (Asteroids-Stil)
@@ -542,7 +542,7 @@ static void as_spawn_wave(int w) {
         as_r[i].r = 12;
         as_r[i].active = 1;
     }
-    statline("WELLE", w);
+    statline("WAVE", w);
 }
 static void as_start(void) {
     as_x = (W / 2) << 8; as_y = (H / 2) << 8;
@@ -667,7 +667,7 @@ static void as_draw(void) {
     }
     for (int i = 0; i < as_lives; i++) disk(X + 8 + i * 9, Y + 8, 2, CYAN);
 }
-const Game asteroids = { "RAUMFELS", CYAN, { "KREUZ FLUG", "OK/5 FEUER", "ZUR/7 SPRUNG" }, as_start, as_tick, as_draw, NULL };
+const Game asteroids = { "ASTRO ROCK", CYAN, { "DPAD FLY", "OK/5 FIRE", "BACK/7 WARP" }, as_start, as_tick, as_draw, NULL };
 
 #ifdef TEST
 void test_classics(void) {

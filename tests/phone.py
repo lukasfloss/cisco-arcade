@@ -118,7 +118,7 @@ def xml_check():
                     xml = ET.fromstring(body)
                     assert xml.tag == tag
                     if path == "launch":
-                        assert [i.text for i in xml.findall("MenuItem/Name")] == ["Mit Ton","Ohne Ton","Ton stoppen"]
+                        assert [i.text for i in xml.findall("MenuItem/Name")] == ["With Sound","Silent","Stop Audio"]
                     if path in ("sound","hub"):
                         assert [i.get("URL") for i in xml.findall("ExecuteItem")] == [
                             "RTPRx:127.0.0.1:20480:35:0", "http://127.0.0.1:8096/play"]

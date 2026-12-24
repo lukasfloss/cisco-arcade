@@ -53,7 +53,7 @@ static void snake_start(void)
     s.length=4;
     for (int i=0; i<4; ++i) s.body[i]=7*SX+7-i;
     s.food=7*SX+12;
-    statline("PAKETE",0);
+    statline("PACKETS",0);
 }
 
 static void snake_step(unsigned pressed, unsigned held)
@@ -92,7 +92,7 @@ static void snake_step(unsigned pressed, unsigned held)
         s.burst=cell;
         score+=s.golden ? 30 : 10;
         sound(s.golden ? 1500 : 680+count*13,75);
-        statline("PAKETE",count);
+        statline("PACKETS",count);
         if (count==PACKETS) {
             finish(1);
             return;
@@ -111,7 +111,7 @@ static void snake_draw(void)
         if ((i%SX==0 || i%SX==SX-1) && i/SX%3==1)
             rect(x-2,y-1,4,2,PANEL);
     }
-    if (!s.running) center(X+W/2,Y+H-29,"RICHTUNG ODER 5",1,DIM);
+    if (!s.running) center(X+W/2,Y+H-29,"PRESS DIR OR OK",1,DIM);
     if (s.golden) rect(X+1,Y,(W-2)*s.golden/(6*HZ),1,GOLD);
     int fx=X+8+s.food%SX*12, fy=Y+8+s.food/SX*12;
     int food=s.golden ? GOLD : PINK;
@@ -149,7 +149,7 @@ static void snake_draw(void)
     }
 }
 
-const Game snake={"KABELWURM",MINT,{"KREUZ LENKEN","OK/5 TURBO","32 PAKETE"},
+const Game snake={"CABLE WORM",MINT,{"DPAD STEER","OK/5 TURBO","32 PACKETS"},
                   snake_start,snake_step,snake_draw,NULL};
 
 /* Farbfunk. The links of a falling piece break on landing. */
@@ -203,7 +203,7 @@ static void blocks_start(void)
     memset(&b,0,sizeof b);
     b.next=make_piece();
     spawn();
-    statline("GELOESCHT",0);
+    statline("CLEARED",0);
 }
 
 static int mark_groups(void)
@@ -240,7 +240,7 @@ static void resolve(void)
                 score+=10*b.chain;
                 ++b.cleared;
             }
-        statline("GELOESCHT",b.cleared);
+        statline("CLEARED",b.cleared);
         b.phase=FALL;
         b.timer=2;
         if (b.cleared>=TARGET) {
@@ -369,18 +369,18 @@ static void blocks_draw(void)
             chip(left+14*(b.x+b.current.x[i]),top+14*(b.y+b.current.y[i]),b.current.color[i],0);
     }
     rect(cx-34,Y+5,68,59,INK);
-    center(cx,Y+11,"DANACH",1,DIM);
+    center(cx,Y+11,"NEXT",1,DIM);
     for (int i=0; i<b.next.n; ++i)
         chip(cx-6+14*b.next.x[i],Y+26+14*b.next.y[i],b.next.color[i],0);
-    center(cx,Y+76,b.chain ? "KETTE" : "STUFE",1,b.chain ? GOLD : DIM);
+    center(cx,Y+76,b.chain ? "CHAIN" : "STAGE",1,b.chain ? GOLD : DIM);
     number(cx,Y+89,b.chain ? b.chain : 1+b.cleared/16,2,b.chain ? GOLD : PINK);
-    center(cx,Y+118,"4 GLEICHE",1,WHITE);
-    center(cx,Y+141,"ZIEL 128",1,DIM);
+    center(cx,Y+118,"MATCH 4+",1,WHITE);
+    center(cx,Y+141,"GOAL 128",1,DIM);
     frame(cx-32,Y+155,66,8,GRID);
     rect(cx-31,Y+156,b.cleared>=TARGET ? 64 : b.cleared/2,6,PINK);
 }
 
-const Game blocks={"FARBFUNK",PINK,{"KREUZ BEWEG","OK/5 DREHEN","9 FALLEN"},
+const Game blocks={"COLOR DROP",PINK,{"DPAD MOVE","OK/5 ROTATE","9 DROP"},
                    blocks_start,blocks_step,blocks_draw,NULL};
 
 /* Fusion. Each cell stores the exponent. Source-to-target mapping also
@@ -415,7 +415,7 @@ static void merge_start(void)
     insert_tile(1);
     m.next=1;
     m.queued=-1;
-    statline("MAXIMUM",2);
+    statline("MAX TILE",2);
 }
 
 static int has_move(void)
@@ -465,7 +465,7 @@ static int slide(int d)
     m.next=combos>=3 ? 3 : combos==2 ? 2 : 1+(rnd(10)==0);
     score+=gain;
     m.animation=8;
-    statline("MAXIMUM",1<<peak());
+    statline("MAX TILE",1<<peak());
     sound(combos ? 500+combos*120 : 240,combos ? 90 : 30);
     return 1;
 }
@@ -481,7 +481,7 @@ static void merge_step(unsigned pressed, unsigned held)
         m.used=1;
         m.available=m.animation=0;
         m.queued=-1;
-        statline("MAXIMUM",1<<peak());
+        statline("MAX TILE",1<<peak());
         sound(330,80);
         return;
     }
@@ -525,9 +525,9 @@ static void merge_draw(void)
 {
     const int left=X+19,top=Y+12;
     rect(X,Y,W,H,NIGHT);
-    label(left,Y+2,"DANACH",1,DIM);
+    label(left,Y+2,"NEXT",1,DIM);
     number(left+44,Y+2,1<<m.next,1,m.next>=2 ? GOLD : WHITE);
-    label(left+105,Y+2,"7 ZURUECK",1,m.available ? CYAN : GRID);
+    label(left+105,Y+2,"7 UNDO",1,m.available ? CYAN : GRID);
     for (int i=0; i<16; ++i) {
         int x=left+i%4*43, y=top+i/4*43;
         rect(x,y,41,41,INK);
@@ -555,11 +555,11 @@ static void merge_draw(void)
     if (!m.animation && m.available && !has_move()) {
         rect(X+40,Y+78,128,28,NIGHT);
         frame(X+40,Y+78,128,28,CYAN);
-        center(X+W/2,Y+85,"7 ZURUECK",2,CYAN);
+        center(X+W/2,Y+85,"7 UNDO",2,CYAN);
     }
 }
 
-const Game merge={"FUSION",GOLD,{"KREUZ SCHIEB","ZUR/7 UNDO","ZIEL 2048"},
+const Game merge={"2048 FUSION",GOLD,{"DPAD SLIDE","BACK/7 UNDO","GOAL 2048"},
                   merge_start,merge_step,merge_draw,NULL};
 
 #ifdef TEST
