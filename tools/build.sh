@@ -20,7 +20,7 @@ flags=("-specs=$work/musl.specs" -std=c11 -D_GNU_SOURCE -mcpu=arm1136j-s -marm
        -ffunction-sections -fdata-sections -fno-common -I"$root/src"
        -static -no-pie -Wl,--gc-sections,--build-id=none -s)
 core=("$root"/src/{action,audio,classics,draw,gallery,grid,homelab,keys,logic,shell,skyline,sound,state,touch}.c)
-full=("${core[@]}" "$root/src/phone.c" "$root/src/runtime.c" "$root/src/freedoom.c")
+full=("${core[@]}" "$root/src/phone.c" "$root/src/runtime.c" "$root/src/freedoom.c" "$root/src/hw_extra.c")
 for name in arcade repeat; do
     "$cc" "${flags[@]}" "${full[@]}" -o "$name"
 done

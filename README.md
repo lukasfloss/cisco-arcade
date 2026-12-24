@@ -1,52 +1,102 @@
 # Cisco Arcade
 
-Eine gemeinsame Startseite für das Cisco CP-9971. Alle neun Kacheln sind gleichzeitig sichtbar. Die acht Arcade-Spiele, ihre Grafik und ihre Klänge stecken im statischen ARMv6-Programm. Kachel 1 startet die vorhandene lokale Freedoom-Installation. Die Arcade funktioniert auch ohne Freedoom. Zum Spielen sind weder Internetzugang noch VM nötig.
+Eine vollständig offline laufende Spielekonsole für das **Cisco CP-9971** (ARMv6, Linux `2.6.18`, 640 × 480 Display). Alle **24 Spiele** starten direkt aus einem gemeinsamen 3-Seiten-Vollbildmenü — ohne externe VM, ohne Server und ohne Internetzugang.
 
-**Stand vom 22.12.2026** – Die Zielversion ist für das CP-9971 gebaut. Die Tests laufen mit einem ARM1136-Prozessor in QEMU und simulierten Geräten. Der echte Telefonbildschirm, die Tasten, der Menüeintrag und die Lautsprecherausgabe warten auf den Hardwaretest. Am bestehenden Freedoom-Paket ändert sich nichts.
+## Spieleübersicht (24 Titel auf 3 Seiten)
 
-## Spielen
+### Seite 1 — Highlights & Klassiker
+| Taste | Spiel | Beschreibung |
+|---|---|---|
+| 1 | **DOOM** | Lokaler Freedoom-Port (v3) mit Level-/Skill-Auswahl, persistenten Saves (`.dsg`), Musik/Effekten und Live-Lautstärke |
+| 2 | **POKEMON** | Game Boy Color (`pokemon.gbc.xz`) über integrierten `gnuboy`-Emulator inkl. SRAM (`.sav`), RTC (`.rtc`) & Save States (`.st`) |
+| 3 | **MARIO DX** | Game Boy Color (`mario_dx.gbc.xz`) inkl. `.sav` & Save States |
+| 4 | **MARIO LAND 2** | Game Boy (`mario_2.gb.xz`) inkl. `.sav` & Save States |
+| 5 | **PINBALL 3D** | Game Boy Color (`pinball.gbc.xz`) mit CGB-H-Blank-HDMA- & MBC5-Fix |
+| 6 | **TETRIS DX** | Game Boy Color (`tetris.gbc.xz`) inkl. `.sav` & Save States |
+| 7 | **KABELWURM** | Snake mit Turbo-Boost und Bonuspaketen |
+| 8 | **PULS DUELL** | Tischtennis gegen die CPU bis fünf Tore |
+| 9 | **FARBFUNK** | Fallende Farbblöcke mit Kettenreaktionen (Ziel: 128 Steine) |
 
-Drücke im Startmenü **1 bis 9** für einen Direktstart. Die Kacheln sind wie der Ziffernblock angeordnet. Alternativ mit dem **Steuerkreuz** auswählen und mit der **mittleren Taste (OK)** bestätigen. Die **5** startet hier immer Minenfeld.
+### Seite 2 — Arcade & Klassiker
+| Taste | Spiel | Beschreibung |
+|---|---|---|
+| 1 | **MINENFELD** | 14 Minen auf 11 × 9 Feldern (Tasten & Touch) |
+| 2 | **FUSION** | 2048-Zahlenpuzzle mit einmaligem Undo |
+| 3 | **ECHO 123** | DTMF-Ton- und Lichtfolgen nachspielen (Tasten & Touch) |
+| 4 | **PRISMA** | Breakout mit Power-ups über drei Level |
+| 5 | **NOVA WACHE** | Weltraum-Shooter über sechs Angriffswellen |
+| 6 | **MAMPFER** | Pac-Man-Stil mit vier Power-Pillen und drei Leveln |
+| 7 | **FLUSS-SPRINT** | Frogger-Stil über Fahrspuren und Baumstämme |
+| 8 | **LAGERMEISTER** | Sokoban mit 12 Leveln, Undo und Neustart |
+| 9 | **TURBO-SPUR** | OutRun-Style-Racer mit Nitro-Boost (3.000 m Ziel) |
 
-In der Arcade öffnet **#** die Einstellungen oder pausiert das laufende Arcade-Spiel. **0** schaltet die FPS-Anzeige um. **Stern** oder **Zurück** bricht die Partie ab und führt zur Auswahl. Im Hauptmenü verlässt dieselbe Taste die Arcade. **Rot auflegen** beendet die Arcade. Während Freedoom läuft, gelten dessen eigene Tasten. Die rote Taste beendet dann Freedoom und bringt die Spieleauswahl zurück.
+### Seite 3 — Action, Schach & Homelab-Specials
+| Taste | Spiel | Beschreibung |
+|---|---|---|
+| 1 | **RAUMFELS** | Asteroids-Stil mit Schub, Laser und Hyperspace |
+| 2 | **MINI-SCHACH** | 8×8-Schach gegen native 2-Ply Alpha-Beta-CPU (Tasten & Touch) |
+| 3 | **CABLE CHAOS** | 6×6-Netzwerk-Kabelpuzzle (Tasten & Touch) |
+| 4 | **PACKET LOSS** | Netzwerkpaket an Firewalls vorbei zum Gateway steuern |
+| 5 | **HELPDESK** | 9 Racks direkt auf 1–9 oder Touch: 30 IT-Tickets vor SLA-Ablauf lösen |
+| 6 | **SERVERRAUM** | Eigener 3D-Raycaster: überhitzte Racks kühlen und Ausgang finden |
 
-| Taste | Spiel | So geht es |
-| --- | --- | --- |
-| 1 | Freedoom | Start dauert etwa 25 Sekunden. Mit der roten Auflegen-Taste zurück zur Spieleauswahl. |
-| 2 | Kabelwurm | Mit 2/4/6/8 lenken, 5 für Turbo halten. Sammle 32 Pakete. Jedes fünfte bringt sechs Sekunden lang dreifache Punkte. |
-| 3 | Puls Duell | Mit 2/8 das Paddel bewegen, mit 5 aufschlagen. Das goldene Tor beschleunigt den Ball. Wer zuerst fünf Tore erzielt, gewinnt. |
-| 4 | Farbfunk | Mit 4/6 schieben und mit 2 oder 5 drehen. 8 beschleunigt, 9 lässt sofort fallen. Vier zusammenhängende Steine gleicher Farbe lösen sich auf. Bilde Ketten und räume 128 Steine ab. |
-| 5 | Minenfeld | Mit 5 öffnen und mit 7 oder 9 markieren. Das erste Feld und seine Nachbarn bleiben frei. Auf einer Zahl öffnet 5 die Nachbarfelder, falls die Zahl der Flaggen stimmt. Eine falsch platzierte Flagge kann dabei die Runde kosten. |
-| 6 | Fusion | Schiebe Zahlen mit 2/4/6/8 zusammen, bis du 2048 erreichst. 7 nimmt einmal pro Spiel einen Zug zurück. Zwei Fusionen laden die nächste Kachel auf 4, drei oder mehr auf 8. |
-| 7 | Echo 123 | Warte auf TIPPE und wiederhole die Ziffernfolge mit 1 bis 9. Die zwölf Runden lassen sich auch allein mit dem Leuchtsignal spielen. |
-| 8 | Prisma | Mit 5 starten und mit 4/6 bewegen. Räume drei Felder ab. Fange Boni für ein breiteres Paddel oder einen einmaligen Schutzboden. |
-| 9 | Nova Wache | Mit 2/4/6/8 fliegen und 5 zum Feuern halten. Nach sechs Treffern löscht 7 gegnerische Schüsse und gibt kurz Schutz. Überstehe sechs Wellen. |
+> **Hinweis:** ROM-Dateien (`.gb`/`.gbc`/`.xz`) und WAD-Dateien sind aus urheberrechtlichen Gründen nicht Bestandteil dieses Repositories.
 
-**Ton** lässt sich im Menü über **#** einstellen. 4/6 ändern die Lautstärke der Arcade-Spiele. 2/8 wählen für Freedoom zwischen Musik mit Effekten, nur Effekten oder stumm. Bei Arcade-Lautstärke 0 oder einem Start ohne Ton bleibt auch Freedoom stumm. 5 schließt die Einstellungen.
+## Vereinheitlichte Zweihand-Steuerung
 
-**Rekorde** zählen für abgeschlossene Arcade-Partien. 5 startet nach dem Ergebnis erneut. Rekorde und Optionen benötigen zusammen 48 Byte in `arcade.sav` im Arbeitsverzeichnis. Bei einer Änderung wird die Datei atomar ersetzt. Abgebrochene Partien werden verworfen. Ein Speicherschreibfehler wird angezeigt. Die Arcade liest die Rekorde der ersten Version. Vor einem Wechsel zurück die Datei sichern, da die erste Version den erweiterten Datensatz für die Freedoom-Tonwahl nicht lesen kann.
+Linke Hand auf dem **Steuerkreuz**, rechte Hand auf dem **Nummernblock**:
 
-## Zielprogramm
+| Taste | Arcade / Spiele | Optionen (`#`) | Game Boy / GBC | DOOM v3 |
+|---|---|---|---|---|
+| **Steuerkreuz** | Bewegen / Navigieren | Hoch/Runter: Zeile, Links/Rechts: Wert | D-Pad | Bewegen / Drehen |
+| **OK** | Hauptaktion / Start | Zeile auslösen / wechseln | **A** | Enter |
+| **Zurück** (neben Kreuz) | Zweitaktion (Flagge, Undo, Abbruch, Nova, Hyperspace) / Pause weiter / Untermenü zurück | Zurück zur Lobby | **B** | **ESC** (Menü) |
+| **6 / 5** | `5` = Hauptaktion | – | **A** | **Feuer** |
+| **4** | Links (Nummernblock) | Wert − | **B** | **Benutzen / Tür** |
+| **9** | Drop / Neustart (je Spiel) | – | **Start** | **Rennen** |
+| **7** | Zweitaktion (alternativ zu Zurück) | – | **Select** | **Automap** |
+| **1 / 3** | Direktwahl im Menü | – | `1` = Load State, `3` = Turbo | Waffe zurück / vor (`2` = Schrotflinte, `8` = Raketenwerfer) |
+| **#** | Pause / Optionen | Schließen | **Save State** (+ SRAM) | Benutzen / Tür |
+| **`*` / Roter Hörer** | `*` = zurück zur Lobby, Rot = Arcade beenden | Schließen | Speichern & Menü | Sauber zurück zur Arcade |
+| **0** | FPS-Zähler an/aus | – | FPS-Zähler an/aus | FPS-Zähler an/aus |
+| **Lauter / Leiser / Mute** | Live-Lautstärke + rote Mute-LED | Live-Lautstärke + Mute-LED | Live-Lautstärke + Mute-LED | Live-Lautstärke + Mute-LED |
 
-Das Archiv enthält `arcade`, die Anleitung, die musl-Lizenzhinweise und Prüfsummen. Der normale Programmstart ist stumm. Der lokale Launcher muss ein eigenes beschreibbares Arbeitsverzeichnis und autorisierten Zugriff auf das 640 × 480 große 32-Bit-Display und den Raven-Ziffernblock bereitstellen. Die Anwendung prüft das Bildformat, sperrt das Tastenfeld exklusiv und sichert das vorherige Bild in einem Elternprozess. Die Spielschleife rechnet mit 50 Schritten pro Sekunde, zeichnet regulär jeden zweiten Schritt und zusätzlich bei Eingaben. Die FPS-Anzeige misst Zeichendurchläufe.
+## CP-9971 Hardware-Integration
 
-Für einen vorhandenen lokalen Telefon-Launcher bietet `--xml` eine optionale HTTP-Antwort über eine bereits angenommene Loopback-Verbindung an. Mit `http://127.0.0.1:8096/hub` öffnet sich die Spieleauswahl direkt mit Ton. `/silent` startet direkt ohne Ton. `/launch` bietet weiterhin die Auswahl „Mit Ton“, „Ohne Ton“ und „Ton stoppen“. Für `--sound` muss der lokale Audioempfänger bereits aktiv sein. Die Audioausgabe verwendet ausschließlich Loopback, UDP 20480 und G.711 µ-Law mit 8 kHz in 20-ms-Paketen. Der Empfänger lässt sich über „Ton stoppen“ beenden. Das Programm öffnet selbst keinen eingehenden Netzwerkport. Ein Launcher und ein Eintrag im Telefonmenü werden durch das Archiv nicht eingerichtet.
-
-**Freedoom** muss mit seinem kompatiblen Starter unter `127.0.0.1:8095` und der Datei `/mnt/flash2/freedoom/guard` bereits vorhanden sein. Das Archiv enthält keine Kopie des Spiels oder seiner WAD. Beim Start speichert die Arcade ihre Einstellungen und gibt die Tasten und den Ton frei. Bis zum Ende der Partie wartet sie ohne Zeitlimit auf die Freigabe durch den Starter. Danach zeichnet sie die Auswahl neu. Wenn der Starter fehlt, führt OK aus dem Hinweis zurück zu den acht eigenständigen Spielen.
+- **Framebuffer (`/dev/fb1`):** 640 × 480 × 32-Bit mit Vollbild-Refresh gegen Durchblitzen der Cisco-Oberfläche; GBC rendert 3× skaliert (`480 × 432`) mit Dirty-Row-Updates und sauberem dunklem Rahmen.
+- **Eingabe (`/dev/input/keypad0`):** Exklusiver Zugriff (`EVIOCGRAB`), geordnete Event-Queue, Hardware-Lautstärke (`0x021e`/`0x021f`) und Mikrofon-Mute (`0x022a`).
+- **Touchscreen (`/dev/input/touchscreen0`):** Direktes Auslesen von Ciscos werkskalibrierten 20-Byte-`TsSample`-Paketen (`640 × 480`) für Menü, Optionen, Minenfeld, Mini-Schach, Cable Chaos, Helpdesk und Echo 123 — ohne aufgemalte Overlay-Buttons.
+- **Audio:** 8 kHz G.711 µ-Law in 20-ms-RTP-Paketen über Loopback (`127.0.0.1:20480`) mit Volume-Sync (`/tmp/arcade.vol`) über Arcade, GBC und DOOM hinweg.
+- **LEDs (`/dev/led1`):** Rote Mikrofon-Mute-LED (`30`), MWI-Flash (`33`) bei Sieg/Rekord sowie Line-LED (`9`) bei Sieg, Game Over und GBC-Turbo.
+- **Hörer-Boss-Key (`/dev/input/hookswitch0`):** Abnehmen des Hörers pausiert laufende Arcade- und GBC-Spiele automatisch; Auflegen setzt fort.
+- **Persistenz:** Atomare Saves über `fsync` + `rename` — `arcade.sav` (`CA04`, 88 Byte, abwärtskompatibel zu `CA01`–`CA03`), GBC `.sav`/`.rtc` + PackBits-RLE-Save-States (`.st`).
 
 ## Aus dem Quellcode bauen
 
-Die Entwicklungsumgebung benötigt Bash, GNU tar, gzip, Python 3, Node.js für die Bildausgabe, den Debian-Crosscompiler `gcc-arm-linux-gnueabi`, passende binutils, `qemu-arm` und ein entpacktes `musl-dev` für Debian armel. Getestet mit GCC 14 und musl 1.2.5. Im Projektverzeichnis ausführen, wobei MUSL_ROOT auf das Verzeichnis oberhalb von usr zeigt.
+Benötigt werden `arm-linux-gnueabi-gcc` (getestet mit GCC 14), ein entpacktes Debian-`armel` `musl-dev`-Sysroot (`MUSL_ROOT`), `qemu-arm` (`arm1136`), Python 3 und Node.js (optional für Screenshots).
 
+### Cisco Arcade (`arcade`)
 ```sh
 MUSL_ROOT=/pfad/zum/armel-sysroot bash tools/build.sh
-(cd dist && sha256sum -c SHA256SUMS)
+```
+Wichtige Compiler-Flags für das CP-9971 (`ARMv6`, Linux `2.6.18`): `-mcpu=arm1136j-s -marm -mfloat-abi=soft -mno-unaligned-access -static -no-pie`.
+
+### Game Boy / GBC Emulator (`gbc`)
+```sh
+# Statischer ARMv6-Build mit musl-gcc.specs, -DIS_LITTLE_ENDIAN und -mno-unaligned-access
+arm-linux-gnueabi-gcc -specs=/pfad/zu/musl.specs -DIS_LITTLE_ENDIAN \
+  -mcpu=arm1136j-s -marm -mfloat-abi=soft -mno-unaligned-access -O2 \
+  -ffunction-sections -fdata-sections -fno-common \
+  -Igbc/core -Igbc/core/xz -static -no-pie -Wl,--gc-sections,--build-id=none -s \
+  gbc/cp9971_sys.c gbc/core/*.c gbc/core/xz/*.c -o dist/gbc
+
+# End-to-End-Test auf ARM1136 (inkl. .gbc.xz, CGB-Farben, 32 KiB SRAM + RTC)
+python3 gbc/test_gbc.py dist/gbc
 ```
 
-Der Build erzeugt zwei identische Zielprogramme, prüft CPU-Attribute und statische Bindung, führt die Tests aus und schreibt das Archiv und die Bildschirmabzüge nach `dist/`. Für die Integrationstests müssen ein freier lokaler TCP-Port für die XML-Tests sowie TCP 8095 und UDP 20480 auf dem Testrechner frei sein. Die Tests verwenden ausschließlich 127.0.0.1. Die Dateiversion für die Tests tauscht Framebuffer, Gerätegrößenprüfung und Tastaturzugriff gegen eine Datei, eine FIFO und eine Dateisperre aus. Produktionsprogramme greifen auf keine Testdateien zu. Der Test für den Spielwechsel verwendet standardmäßig einen nachgebildeten Starter. Optional kann `FREEDOOM_FIXTURE` auf den absoluten Pfad eines für `APPDIR="."` gebauten ARM-Starters zeigen. Auch in diesem Test ersetzt ein kurzes Testprogramm die eigentliche Freedoom-Partie.
+## Lizenzen & Referenzen
 
-## Referenzen
-
-- Die [Raven-Tastenbelegung des CP-9951](https://github.com/dennishilk/cisco9951-doom/blob/HEAD/docs/keypad-reverse-engineering.md) diente zum Abgleich mit den Eingabedaten des CP-9971.
-- [Cisco Unified IP Phone Services Application Development Notes](https://www.cisco.com/en/US/docs/voice_ip_comm/cuipph/all_models/xsi/9_1_1/xsidevguide911.pdf#page=73) beschreibt den RTP-Empfänger.
-- Privates Hobbyprojekt ohne Verbindung zum Hersteller.
+- Eigener Arcade-Quellcode (`src/`, `tests/`, `tools/`, `gbc/cp9971_sys.c`): Privates Hobbyprojekt ohne Verbindung zu Cisco.
+- `gbc/core/` basiert auf **gnuboy** (GPLv2, siehe `gbc/core/COPYING`) und **XZ Embedded** (`gbc/core/xz/`, Public Domain).
+- [Raven-Tastenbelegung des CP-9951](https://github.com/dennishilk/cisco9951-doom/blob/HEAD/docs/keypad-reverse-engineering.md)
+- [Cisco Unified IP Phone Services Application Development Notes](https://www.cisco.com/en/US/docs/voice_ip_comm/cuipph/all_models/xsi/9_1_1/xsidevguide911.pdf#page=73)

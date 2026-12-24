@@ -5,9 +5,13 @@ dist/
 *.tmp
 *.sav
 *.rtc
+*.st
 *.gb
+*.gb.gz
+*.gb.xz
 *.gbc
 *.gbc.gz
+*.gbc.xz
 *.ppm
 __pycache__/
 .env*
